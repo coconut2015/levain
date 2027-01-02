@@ -1,4 +1,4 @@
-tasks_never_branches.lev:16:15: error: 'Main.each' could stop with an error: line 11, not proved: this 'check' holds
-tasks_never_branches.lev:45:15: error: 'Main.one' could stop with an error: line 11, not proved: this 'check' holds
-tasks_never_branches.lev:69:15: error: 'Main.late' could stop with an error: line 11, not proved: this 'check' holds
-tasks_never_branches.lev:94:15: error: 'Main.condition' could stop with an error: line 11, not proved: this 'check' holds
+tasks_never_branches.lev:16:15: error: 'Main.each' could stop with an error: line 11, not proved: this 'check' holds [broken-promise]
+tasks_never_branches.lev:45:15: error: 'Main.one' could stop with an error: line 11, not proved: this 'check' holds [broken-promise]
+tasks_never_branches.lev:69:15: error: 'Main.late' could stop with an error: line 11, not proved: this 'check' holds [broken-promise]
+tasks_never_branches.lev:94:15: error: 'Main.condition' could stop with an error: line 11, not proved: this 'check' holds [broken-promise]

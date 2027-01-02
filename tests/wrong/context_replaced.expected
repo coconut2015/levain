@@ -1,5 +1,5 @@
-context_replaced.lev:51:29: error: 'Main.renewAll' can replace 'shop', which this block uses; call it after the block
-context_replaced.lev:53:27: error: 'Maker.renew' can replace 'shop', which this block uses; call it after the block
-context_replaced.lev:59:68: error: 'Main.renewAndPrint' can replace 'shop', and this could be a part of it; use 'copy'
-context_replaced.lev:60:54: error: 'Main.renewAndPrint' can replace 'shop', and this could be a part of it; use 'copy'
-context_replaced.lev:62:53: error: 'Main.renewAndPrint' can replace 'shop', and this could be a part of it; use 'copy'
+context_replaced.lev:51:29: error: 'Main.renewAll' can replace 'shop', which this block uses; call it after the block [wrong-context]
+context_replaced.lev:53:27: error: 'Maker.renew' can replace 'shop', which this block uses; call it after the block [wrong-context]
+context_replaced.lev:59:68: error: 'Main.renewAndPrint' can replace 'shop', and this could be a part of it; use 'copy' [missing-copy]
+context_replaced.lev:60:54: error: 'Main.renewAndPrint' can replace 'shop', and this could be a part of it; use 'copy' [missing-copy]
+context_replaced.lev:62:53: error: 'Main.renewAndPrint' can replace 'shop', and this could be a part of it; use 'copy' [missing-copy]

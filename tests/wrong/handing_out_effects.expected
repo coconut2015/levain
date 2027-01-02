@@ -1,4 +1,4 @@
-handing_out_effects.lev:16:19: error: 'Bank.changing' hands out a part that can change, so it cannot change anything itself
-handing_out_effects.lev:20:14: error: 'Bank.failing' hands out a part that can change, so it cannot throw; use 'requires'
-handing_out_effects.lev:29:14: error: 'Bank.printing' hands out a part that can change, so it cannot print
-handing_out_effects.lev:41:23: error: a contract cannot call 'Bank.right', which can change something or throw
+handing_out_effects.lev:16:19: error: 'Bank.changing' hands out a part that can change, so it cannot change anything itself [broken-promise]
+handing_out_effects.lev:20:14: error: 'Bank.failing' hands out a part that can change, so it cannot throw; use 'requires' [broken-promise]
+handing_out_effects.lev:29:14: error: 'Bank.printing' hands out a part that can change, so it cannot print [broken-promise]
+handing_out_effects.lev:41:23: error: a contract cannot call 'Bank.right', which can change something or throw [wrong-contract]

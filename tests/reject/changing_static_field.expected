@@ -1,1 +1,1 @@
-changing_static_field.lev:3:18: error: a 'static' field has to be 'const' for now, with a name such as 'MAX_BALANCE'
+changing_static_field.lev:3:18: error: a 'static' field has to be 'const' for now, with a name such as 'MAX_BALANCE' [wrong-syntax]

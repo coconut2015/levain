@@ -1,1 +1,1 @@
-inherit_exception.lev:25:7: error: only a class that inherits from 'Exception' has a name that ends in 'Exception'
+inherit_exception.lev:25:7: error: only a class that inherits from 'Exception' has a name that ends in 'Exception' [wrong-name]

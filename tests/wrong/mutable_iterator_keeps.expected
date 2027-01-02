@@ -1,1 +1,1 @@
-mutable_iterator_keeps.lev:100:27: error: 'Main.rename' can keep memory of this context in 'accounts', which is there for longer; call it after the '@context' block
+mutable_iterator_keeps.lev:100:27: error: 'Main.rename' can keep memory of this context in 'accounts', which is there for longer; call it after the '@context' block [lives-longer]

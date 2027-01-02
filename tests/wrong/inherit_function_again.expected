@@ -1,1 +1,1 @@
-inherit_function_again.lev:25:17: error: 'Square' inherits 'getWidth' from 'Shape', so this needs another name
+inherit_function_again.lev:25:17: error: 'Square' inherits 'getWidth' from 'Shape', so this needs another name [wrong-override]

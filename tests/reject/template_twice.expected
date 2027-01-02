@@ -1,1 +1,1 @@
-template_twice.lev:1:1: error: one 'template' is enough
+template_twice.lev:1:1: error: one 'template' is enough [wrong-syntax]

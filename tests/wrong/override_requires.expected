@@ -1,1 +1,1 @@
-override_requires.lev:26:9: error: this has to do whatever 'Shape.getArea' does, so it cannot require anything else
+override_requires.lev:26:9: error: this has to do whatever 'Shape.getArea' does, so it cannot require anything else [wrong-override]

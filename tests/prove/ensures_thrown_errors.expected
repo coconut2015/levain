@@ -1,1 +1,1 @@
-ensures_thrown_errors.lev:12:15: error: 'Count.add' could stop with an error: line 18, not proved: ensures (throws) this.value == old (this.value), if this throws
+ensures_thrown_errors.lev:12:15: error: 'Count.add' could stop with an error: line 18, not proved: ensures (throws) this.value == old (this.value), if this throws [broken-promise]

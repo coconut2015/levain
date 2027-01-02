@@ -1,7 +1,7 @@
-src/Clock.lev:7:16: error: making 'inheritance:Clock' needs 'ticks', which another module has and is not public
-src/Hidden.lev:8:31: error: this is public, and 'inheritance:Kind' is not
-src/Hidden.lev:10:22: error: 'inheritance:Hidden.secret' is not public, and this contract is
-src/Hidden.lev:15:31: error: 'inheritance:Hidden' is not public, so nobody could reach this
-src/Label.lev:10:26: error: 'gui:Widget.getSecret' is not public, so only its own module can replace it
-src/Main.lev:10:16: error: 'gui:Button.press' is not public
-src/Shown.lev:6:32: error: this is public, and 'inheritance:Kind' is not
+src/Clock.lev:7:16: error: making 'inheritance:Clock' needs 'ticks', which another module has and is not public [not-public]
+src/Hidden.lev:8:31: error: this is public, and 'inheritance:Kind' is not [not-public]
+src/Hidden.lev:10:22: error: 'inheritance:Hidden.secret' is not public, and this contract is [not-public]
+src/Hidden.lev:15:31: error: 'inheritance:Hidden' is not public, so nobody could reach this [not-public]
+src/Label.lev:10:26: error: 'gui:Widget.getSecret' is not public, so only its own module can replace it [not-public]
+src/Main.lev:10:16: error: 'gui:Button.press' is not public [not-public]
+src/Shown.lev:6:32: error: this is public, and 'inheritance:Kind' is not [not-public]

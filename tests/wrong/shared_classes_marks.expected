@@ -1,2 +1,2 @@
-shared_classes_marks.lev:2:2: error: '@shared' has no arguments
-shared_classes_marks.lev:10:6: error: '@shared' stands before a class or an interface, whose objects several tasks can use at once
+shared_classes_marks.lev:2:2: error: '@shared' has no arguments [wrong-annotation]
+shared_classes_marks.lev:10:6: error: '@shared' stands before a class or an interface, whose objects several tasks can use at once [wrong-shared]

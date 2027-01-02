@@ -323,22 +323,22 @@ namespace levain
             ////////////////////////////////////////////////////////////////////
 
             void
-            report (const Node* node, const std::string& message)
+            report (const Node* node, const char* name, const std::string& message)
             {
-                m_program.diagnostics.push_back (diagnose (node, message));
+                m_program.diagnostics.push_back (diagnose (node, name, message));
             }
 
             [[noreturn]] void
-            fail (const Node* node, const std::string& message)
+            fail (const Node* node, const char* name, const std::string& message)
             {
-                report (node, message);
+                report (node, name, message);
                 throw Mistake ();
             }
 
             [[noreturn]] void
             unsupported (const Node* node, const std::string& what)
             {
-                fail (node, what + " is not supported yet");
+                fail (node, "not-supported", what + " is not supported yet");
             }
 
             template <class Action>
@@ -378,8 +378,9 @@ namespace levain
                     {
                         if (isMarkedShared (parent))
                         {
-                            report (symbol->node, "'" + parent->name + "' is '@shared', so '" +
-                                                      symbol->name + "' has to be it too");
+                            report (symbol->node, "wrong-shared",
+                                    "'" + parent->name + "' is '@shared', so '" + symbol->name +
+                                        "' has to be it too");
                             return;
                         }
                     }
@@ -397,7 +398,7 @@ namespace levain
                     {
                         const bool isOwn =
                             symbol->base == nullptr || !contains (symbol->base->fields, field);
-                        report (isOwn ? field->node : symbol->node,
+                        report (isOwn ? field->node : symbol->node, "wrong-shared",
                                 "several tasks can use a '@shared' object at once, and " + reason +
                                     (field->isMutable && !field->isReference
                                          ? "; a 'SharedContext' can have what changes"
@@ -408,7 +409,7 @@ namespace levain
                 if (const std::string reason = getUnshared (symbol);
                     !isReported && !reason.empty ())
                 {
-                    report (symbol->node,
+                    report (symbol->node, "wrong-shared",
                             "several tasks can use a '@shared' object at once, and " + reason);
                 }
             }
@@ -430,19 +431,22 @@ namespace levain
                 std::string own = getSimpleName (name);
                 if (first == nullptr)
                 {
-                    m_program.diagnostics.push_back (Diagnostic{
-                        tree->getPath (), 1, 1, "there is no class '" + own + "' in this file"});
+                    m_program.diagnostics.push_back (
+                        Diagnostic{tree->getPath (), 1, 1, "wrong-name",
+                                   "there is no class '" + own + "' in this file"});
                 }
                 else if (first->lexeme.text != own)
                 {
-                    report (first, "a file has the name of its class, so this one has to be '" +
-                                       own + "'");
+                    report (first, "wrong-name",
+                            "a file has the name of its class, so this one has to be '" + own +
+                                "'");
                 }
                 else if (first->next != nullptr)
                 {
-                    report (first->next, "a file of a module has only one class or enum, so '" +
-                                             std::string (first->next->lexeme.text) +
-                                             "' needs a file of its own");
+                    report (first->next, "wrong-name",
+                            "a file of a module has only one class or enum, so '" +
+                                std::string (first->next->lexeme.text) +
+                                "' needs a file of its own");
                 }
             }
 
@@ -459,7 +463,7 @@ namespace levain
                 if (m_program.getBasicType (name) != nullptr || name == "Memory" ||
                     m_classes[node->tree].count (name) != 0)
                 {
-                    fail (node, "there is already something named '" + name + "'");
+                    fail (node, "name-taken", "there is already something named '" + name + "'");
                 }
             }
 
@@ -482,47 +486,51 @@ namespace levain
                 std::string other (name.substr (0, name.find (':')));
                 if (node->tree->getName ().empty () && other != SYSTEM_MODULE)
                 {
-                    fail (node, "a file outside of a module can only import from '" +
-                                    std::string (SYSTEM_MODULE) + "'");
+                    fail (node, "wrong-import",
+                          "a file outside of a module can only import from '" +
+                              std::string (SYSTEM_MODULE) + "'");
                 }
                 if (name == last)
                 {
-                    fail (node, "this is imported already");
+                    fail (node, "name-taken", "this is imported already");
                 }
                 if (name < last)
                 {
-                    fail (node, "imports are sorted, so this one goes before '" +
-                                    std::string (last) + "'");
+                    fail (node, "wrong-import",
+                          "imports are sorted, so this one goes before '" + std::string (last) +
+                              "'");
                 }
                 std::string module = node->tree->getModule ();
                 if (!m_program.canUse (node->tree, other))
                 {
-                    fail (node, "'" + module + "' does not depend on '" + other +
-                                    "'; its module.toml says what it depends on");
+                    fail (node, "wrong-import",
+                          "'" + module + "' does not depend on '" + other +
+                              "'; its module.toml says what it depends on");
                 }
                 auto found = m_fullNames.find (name);
                 if (found == m_fullNames.end ())
                 {
-                    fail (node, "there is no '" + std::string (name) + "'");
+                    fail (node, "unknown-name", "there is no '" + std::string (name) + "'");
                 }
                 if (name == node->tree->getName ())
                 {
-                    fail (node, "a file knows its own class without an import");
+                    fail (node, "wrong-import", "a file knows its own class without an import");
                 }
                 if (other != module && !found->second->node->isPublic)
                 {
-                    fail (node, "'" + std::string (name) + "' is not public");
+                    fail (node, "not-public", "'" + std::string (name) + "' is not public");
                 }
                 if (found->second->node->tree->isTest () && !node->tree->isTest ())
                 {
-                    fail (node, "'" + std::string (name) +
-                                    "' is below a test directory, so only tests can use it");
+                    fail (node, "wrong-import",
+                          "'" + std::string (name) +
+                              "' is below a test directory, so only tests can use it");
                 }
                 std::string own = getSimpleName (name);
                 const Node* alias = node->firstChild;
                 if (alias != nullptr && alias->lexeme.text == own)
                 {
-                    fail (alias, "this is its name already");
+                    fail (alias, "wrong-import", "this is its name already");
                 }
                 if (alias != nullptr)
                 {
@@ -532,18 +540,19 @@ namespace levain
                 {
                     if (alias != nullptr && endsWith (own, ending) != endsWith (name, ending))
                     {
-                        fail (alias, endsWith (own, ending)
-                                         ? "'" + std::string (name) +
-                                               "' has no name that ends in '" + ending +
-                                               "', so the other name cannot either"
-                                         : "the other name has to end in '" + std::string (ending) +
-                                               "' too");
+                        fail (alias, "wrong-name",
+                              endsWith (own, ending)
+                                  ? "'" + std::string (name) + "' has no name that ends in '" +
+                                        ending + "', so the other name cannot either"
+                                  : "the other name has to end in '" + std::string (ending) +
+                                        "' too");
                     }
                 }
                 if (m_classes[node->tree].count (own) != 0 && alias == nullptr)
                 {
-                    fail (node, "there is already something named '" + own +
-                                    "'; give this one another name with 'as'");
+                    fail (node, "name-taken",
+                          "there is already something named '" + own +
+                              "'; give this one another name with 'as'");
                 }
                 requireNewName (alias == nullptr ? node : alias, own);
                 m_classes[node->tree][own] = found->second;
@@ -560,8 +569,9 @@ namespace levain
                     {
                         if (m_used.count ({tree, node->symbol}) == 0)
                         {
-                            report (node, "nothing in this file uses '" +
-                                              std::string (node->lexeme.text) + "'");
+                            report (node, "unused-import",
+                                    "nothing in this file uses '" +
+                                        std::string (node->lexeme.text) + "'");
                         }
                     }
                 }
@@ -789,9 +799,10 @@ namespace levain
                     std::string name (node->lexeme.text);
                     if (node->lastChild->kind == NodeKind::FunctionType && isPlainCall (name))
                     {
-                        fail (node, "'" + name +
-                                        " (...)' has a meaning in the language already, "
-                                        "so a function needs another name");
+                        fail (node, "wrong-name",
+                              "'" + name +
+                                  " (...)' has a meaning in the language already, "
+                                  "so a function needs another name");
                     }
                 }
             }
@@ -855,7 +866,7 @@ namespace levain
                     {
                         if (!usesName (declaration->firstChild->next, node->lexeme.text))
                         {
-                            fail (node,
+                            fail (node, "wrong-template",
                                   std::string (node->kind == NodeKind::Parameter ? "the constants"
                                                                                  : "the types") +
                                       " of a function follow from its arguments, and no "
@@ -889,16 +900,17 @@ namespace levain
                 }
                 if (isStart)
                 {
-                    fail (function, "nobody says which types this class has here, so put '" +
-                                        std::string (function->lexeme.text) +
-                                        "' into a class that is no template");
+                    fail (function, "wrong-template",
+                          "nobody says which types this class has here, so put '" +
+                              std::string (function->lexeme.text) +
+                              "' into a class that is no template");
                 }
             }
 
             [[noreturn]] void
             failTwice (const Node* node)
             {
-                fail (node,
+                fail (node, "name-taken",
                       "there is already something named '" + std::string (node->lexeme.text) + "'");
             }
 
@@ -936,8 +948,9 @@ namespace levain
                 {
                     if (node->firstChild != nullptr)
                     {
-                        fail (node, "'" + std::string (node->lexeme.text) +
-                                        "' stands for any type, so it has no types itself");
+                        fail (node, "wrong-template",
+                              "'" + std::string (node->lexeme.text) +
+                                  "' stands for any type, so it has no types itself");
                     }
                     return;
                 }
@@ -975,7 +988,8 @@ namespace levain
             failUnknown (const Node* node)
             {
                 std::string name (node->lexeme.text);
-                fail (node, "there is no type named '" + name + "'" + proposeImport (node, name));
+                fail (node, "unknown-name",
+                      "there is no type named '" + name + "'" + proposeImport (node, name));
             }
 
             /** Checks that a name has as many types after it as its class needs. */
@@ -988,7 +1002,8 @@ namespace levain
                 {
                     if (count != 0)
                     {
-                        fail (node, "'" + name + "' is no template, so leave out the '<...>'");
+                        fail (node, "wrong-template",
+                              "'" + name + "' is no template, so leave out the '<...>'");
                     }
                     return;
                 }
@@ -1009,14 +1024,16 @@ namespace levain
                 what += expected == 1 ? "" : "s";
                 if (count == 0)
                 {
-                    fail (node, "'" + name + "' is a template, so write its " +
-                                    (expected == 1 ? "" : std::to_string (expected) + " ") + what +
-                                    ", as in '" + name + "<" + example + ">'");
+                    fail (node, "wrong-template",
+                          "'" + name + "' is a template, so write its " +
+                              (expected == 1 ? "" : std::to_string (expected) + " ") + what +
+                              ", as in '" + name + "<" + example + ">'");
                 }
                 if (count != expected)
                 {
-                    fail (node, "'" + name + "' takes " + std::to_string (expected) + " " + what +
-                                    ", not " + std::to_string (count));
+                    fail (node, "wrong-arguments",
+                          "'" + name + "' takes " + std::to_string (expected) + " " + what +
+                              ", not " + std::to_string (count));
                 }
             }
 
@@ -1130,10 +1147,11 @@ namespace levain
                 }
                 if (count > 10)
                 {
-                    fail (first, "'" + source->name + "' needs itself with other " +
-                                     (getFunctionParameter (source->node) != nullptr ? "lambdas"
-                                                                                     : "types") +
-                                     ", and that never ends");
+                    fail (
+                        first, "wrong-template",
+                        "'" + source->name + "' needs itself with other " +
+                            (getFunctionParameter (source->node) != nullptr ? "lambdas" : "types") +
+                            ", and that never ends");
                 }
             }
 
@@ -1231,27 +1249,28 @@ namespace levain
                     auto found = bindings.find (node->lexeme.text);
                     if (found == bindings.end ())
                     {
-                        fail (call, "the arguments do not say what '" +
-                                        std::string (node->lexeme.text) + "' of '" +
-                                        function->name + "' is");
+                        fail (call, "wrong-template",
+                              "the arguments do not say what '" + std::string (node->lexeme.text) +
+                                  "' of '" + function->name + "' is");
                     }
                     bool isValue = found->second->is (TypeKind::Constant);
                     if (isValue != (node->kind == NodeKind::Parameter))
                     {
-                        fail (call, "'" + std::string (node->lexeme.text) + "' of '" +
-                                        function->name + "' is " +
-                                        (isValue ? "a type, and here it would be a value"
-                                                 : "a value, and here it would be a type"));
+                        fail (call, "wrong-template",
+                              "'" + std::string (node->lexeme.text) + "' of '" + function->name +
+                                  "' is " +
+                                  (isValue ? "a type, and here it would be a value"
+                                           : "a value, and here it would be a type"));
                     }
                     if (isValue)
                     {
                         const Type* type = getConstantType (node);
                         if (found->second->element != type)
                         {
-                            fail (call, "'" + std::string (node->lexeme.text) + "' of '" +
-                                            function->name + "' is " + type->name +
-                                            ", and here it would be " +
-                                            found->second->element->name);
+                            fail (call, "wrong-template",
+                                  "'" + std::string (node->lexeme.text) + "' of '" +
+                                      function->name + "' is " + type->name +
+                                      ", and here it would be " + found->second->element->name);
                         }
                     }
                     types.push_back (found->second);
@@ -1380,7 +1399,8 @@ namespace levain
                     std::string name (parameter->lexeme.text);
                     if (argument->kind == NodeKind::Argument && argument->lexeme.text != name)
                     {
-                        fail (argument, "expected the argument '" + name + "' here");
+                        fail (argument, "wrong-arguments",
+                              "expected the argument '" + name + "' here");
                     }
                     for (const Node* other = first;
                          argument->kind != NodeKind::Argument && other != nullptr;
@@ -1388,7 +1408,7 @@ namespace levain
                     {
                         if (other != parameter && other->lastChild->kind == NodeKind::FunctionType)
                         {
-                            fail (argument,
+                            fail (argument, "wrong-arguments",
                                   "'" + name + "' and '" + std::string (other->lexeme.text) +
                                       "' are both functions, so name them: '" + name + ": ...'");
                         }
@@ -1404,9 +1424,10 @@ namespace levain
                     }
                     if (value->kind != NodeKind::Lambda)
                     {
-                        fail (value, "'" + name +
-                                         "' is a function, so this has to be a lambda, "
-                                         "as in '(const int64 a) => a + 1'");
+                        fail (value, "wrong-lambda",
+                              "'" + name +
+                                  "' is a function, so this has to be a lambda, "
+                                  "as in '(const int64 a) => a + 1'");
                     }
                     lambdas.push_back (m_program.getFunction (makeFunction (value)));
                 }
@@ -1466,8 +1487,9 @@ namespace levain
                     std::string name (parameter->lexeme.text);
                     if (find (name) != nullptr || !names.insert (parameter->lexeme.text).second)
                     {
-                        fail (parameter, "there is already something named '" + name +
-                                             "'; choose another name");
+                        fail (parameter, "name-taken",
+                              "there is already something named '" + name +
+                                  "'; choose another name");
                     }
                     addChild (parameters, parameter);
                     Symbol* own = m_program.addSymbol (SymbolKind::Variable, name, parameter);
@@ -1506,7 +1528,7 @@ namespace levain
             {
                 if (used->type != nullptr && used->type->is (TypeKind::Task))
                 {
-                    fail (lambda,
+                    fail (lambda, "wrong-task",
                           "a task stays in its block, so a lambda cannot use '" + used->name + "'");
                 }
                 std::string_view name = m_program.keepName (used->name);
@@ -1644,7 +1666,8 @@ namespace levain
                 }
                 if (isOpenFor (function->node, pattern, bindings))
                 {
-                    fail (lambda->node, "nothing says which type this lambda returns");
+                    fail (lambda->node, "wrong-lambda",
+                          "nothing says which type this lambda returns");
                 }
             }
 
@@ -1713,7 +1736,7 @@ namespace levain
                 requireNoException (use, type);
                 if (isPlain (type) != result->isConst && !dependsOnTypes (result))
                 {
-                    fail (result,
+                    fail (result, "missing-const",
                           isPlain (type)
                               ? "nobody can change this result, so write 'const " + type->name + "'"
                               : "this result belongs to the caller, who can "
@@ -1734,9 +1757,10 @@ namespace levain
                 }
                 if (type != lambda->type || expected != actual)
                 {
-                    fail (use, "'" + std::string (parameter->lexeme.text) + "' has to be '" +
-                                   describeFunction (type, expected) + "', and this lambda is '" +
-                                   describeFunction (lambda->type, actual) + "'");
+                    fail (use, "wrong-lambda",
+                          "'" + std::string (parameter->lexeme.text) + "' has to be '" +
+                              describeFunction (type, expected) + "', and this lambda is '" +
+                              describeFunction (lambda->type, actual) + "'");
                 }
             }
 
@@ -1811,7 +1835,8 @@ namespace levain
                 {
                     if (child->kind == NodeKind::Argument)
                     {
-                        fail (child, "the parameters of '" + function->name + "' have no names");
+                        fail (child, "wrong-template",
+                              "the parameters of '" + function->name + "' have no names");
                     }
                 }
                 Node* object = nullptr;
@@ -2044,13 +2069,13 @@ namespace levain
             {
                 if (symbol->node->instance == nullptr)
                 {
-                    report (symbol->node, message);
+                    report (symbol->node, "missing-const", message);
                 }
                 else if (m_changedPlaces.insert (placeOf (symbol)).second)
                 {
                     m_program.diagnostics.push_back (
                         Diagnostic{symbol->node->tree->getPath (), symbol->node->lexeme.line,
-                                   symbol->node->lexeme.column, message});
+                                   symbol->node->lexeme.column, "missing-const", message});
                 }
             }
 
@@ -2112,8 +2137,9 @@ namespace levain
                 {
                     if (!types.front ()->is (TypeKind::Class))
                     {
-                        fail (node, "a link leads to an object of a class, and not to " +
-                                        types.front ()->name);
+                        fail (node, "wrong-type",
+                              "a link leads to an object of a class, and not to " +
+                                  types.front ()->name);
                     }
                     return m_program.getLink (types.front ());
                 }
@@ -2128,8 +2154,9 @@ namespace levain
                 if (found->name == std::string (SYSTEM_MODULE) + ":" + ATOMIC_NAME &&
                     !types.front ()->is (TypeKind::Int) && types.front () != m_bool)
                 {
-                    fail (node, "an 'Atomic' is for a whole number or a 'bool', and not for " +
-                                    types.front ()->name + "; a 'SharedContext' can have the rest");
+                    fail (node, "wrong-type",
+                          "an 'Atomic' is for a whole number or a 'bool', and not for " +
+                              types.front ()->name + "; a 'SharedContext' can have the rest");
                 }
                 if (found->name == std::string (SYSTEM_MODULE) + ":" + MESSAGE_QUEUE_NAME)
                 {
@@ -2209,8 +2236,9 @@ namespace levain
             {
                 if (!isTypeNode (node))
                 {
-                    fail (node, "'" + std::string (parameter->lexeme.text) + "' of '" +
-                                    symbol->name + "' is a type, and this is a value");
+                    fail (node, "wrong-template",
+                          "'" + std::string (parameter->lexeme.text) + "' of '" + symbol->name +
+                              "' is a type, and this is a value");
                 }
                 return resolveType (node);
             }
@@ -2232,8 +2260,9 @@ namespace levain
                 if (type == nullptr || (!type->is (TypeKind::Int) && !type->is (TypeKind::Bool) &&
                                         !type->is (TypeKind::Enum)))
                 {
-                    fail (node, "a constant of a template is an integer, a bool or the value "
-                                "of an enum");
+                    fail (node, "wrong-template",
+                          "a constant of a template is an integer, a bool or the value "
+                          "of an enum");
                 }
                 return type;
             }
@@ -2244,9 +2273,9 @@ namespace levain
                 const Type* type = getConstantType (parameter);
                 if (isTypeNode (node))
                 {
-                    fail (node, "'" + std::string (parameter->lexeme.text) + "' of '" +
-                                    symbol->name + "' is a value of " + type->name +
-                                    ", and this is a type");
+                    fail (node, "wrong-template",
+                          "'" + std::string (parameter->lexeme.text) + "' of '" + symbol->name +
+                              "' is a value of " + type->name + ", and this is a type");
                 }
                 expect (node, type);
                 m_program.arguments.push_back (node);
@@ -2298,12 +2327,13 @@ namespace levain
             {
                 if (unknown.isMistake || use->kind != NodeKind::Name)
                 {
-                    fail (unknown.node, unknown.message);
+                    fail (unknown.node, "wrong-constant", unknown.message);
                 }
                 const Node* node = unknown.node;
-                fail (use, unknown.message + " (" + node->tree->getPath () + ":" +
-                               std::to_string (node->lexeme.line) + ":" +
-                               std::to_string (node->lexeme.column) + ")");
+                fail (use, "wrong-constant",
+                      unknown.message + " (" + node->tree->getPath () + ":" +
+                          std::to_string (node->lexeme.line) + ":" +
+                          std::to_string (node->lexeme.column) + ")");
             }
 
             std::map<const Symbol*, __int128> m_computed;
@@ -2529,15 +2559,17 @@ namespace levain
                 }
                 if (endsWith (name, ERROR_NAME))
                 {
-                    fail (node, "only errors have a name that ends in 'Error', and a program has "
-                                "none of its own");
+                    fail (node, "wrong-name",
+                          "only errors have a name that ends in 'Error', and a program has "
+                          "none of its own");
                 }
                 if (endsWith (name, EXCEPTION_NAME) &&
                     (node->kind != NodeKind::Class || node->isAbstract ||
                      node->declaredType == nullptr))
                 {
-                    fail (node, "only a class that inherits from 'Exception' has a name that ends "
-                                "in 'Exception'");
+                    fail (node, "wrong-name",
+                          "only a class that inherits from 'Exception' has a name that ends "
+                          "in 'Exception'");
                 }
             }
 
@@ -2550,10 +2582,10 @@ namespace levain
                 }
                 if (!endsWith (symbol->node->lexeme.text, EXCEPTION_NAME))
                 {
-                    fail (symbol->node, "an exception has a name that ends in 'Exception', such as "
-                                        "'" +
-                                            std::string (symbol->node->lexeme.text) +
-                                            EXCEPTION_NAME + "'");
+                    fail (symbol->node, "wrong-name",
+                          "an exception has a name that ends in 'Exception', such as "
+                          "'" +
+                              std::string (symbol->node->lexeme.text) + EXCEPTION_NAME + "'");
                 }
                 symbol->base = base;
                 symbol->isException = true;
@@ -2614,7 +2646,7 @@ namespace levain
                     const Type* number = m_program.getBasicType (node->declaredType->lexeme.text);
                     if (!number->is (TypeKind::Int))
                     {
-                        report (node->declaredType,
+                        report (node->declaredType, "wrong-enum",
                                 "the numbers of an enum are integers, and not " + number->name);
                         number = m_i64; // so that the enum has a type all the same
                     }
@@ -2644,8 +2676,9 @@ namespace levain
                     std::string name (child->lexeme.text);
                     if (symbol->members.count (name) != 0)
                     {
-                        fail (child, "there is already something named '" + name + "' in '" +
-                                         symbol->name + "'");
+                        fail (child, "name-taken",
+                              "there is already something named '" + name + "' in '" +
+                                  symbol->name + "'");
                     }
                     checkAnnotations (child, child->firstChild);
                     Symbol* value = m_program.addSymbol (SymbolKind::EnumValue,
@@ -2658,35 +2691,38 @@ namespace levain
                     Node* number = child->firstChild->next;
                     if (type->element == nullptr && number != nullptr)
                     {
-                        fail (number, "'" + symbol->name +
-                                          "' has no type for its numbers; write "
-                                          "'enum " +
-                                          std::string (node->lexeme.text) + " : int32'");
+                        fail (number, "wrong-enum",
+                              "'" + symbol->name +
+                                  "' has no type for its numbers; write "
+                                  "'enum " +
+                                  std::string (node->lexeme.text) + " : int32'");
                     }
                     if (type->element != nullptr && number == nullptr)
                     {
-                        fail (child, "either all values of an enum have a number, or none");
+                        fail (child, "wrong-enum",
+                              "either all values of an enum have a number, or none");
                     }
                     if (number != nullptr)
                     {
                         if (!findNumber (number, value->number))
                         {
-                            fail (number, "the number of an enum value is a literal");
+                            fail (number, "wrong-enum", "the number of an enum value is a literal");
                         }
                         expect (number, type->element);
                     }
                     auto [found, isNew] = numbers.emplace (value->number, value);
                     if (!isNew)
                     {
-                        fail (number, "'" + found->second->name + "' has the number " +
-                                          value->number + " too");
+                        fail (number, "wrong-enum",
+                              "'" + found->second->name + "' has the number " + value->number +
+                                  " too");
                     }
                     symbol->values.push_back (value);
                     symbol->members[name] = value;
                 }
                 if (symbol->values.empty ())
                 {
-                    fail (node, "this enum has no values");
+                    fail (node, "wrong-enum", "this enum has no values");
                 }
                 m_program.enums.push_back (symbol);
             }
@@ -2707,12 +2743,14 @@ namespace levain
                     if (node->firstChild != nullptr && (name == "singleton" || name == "noAlloc" ||
                                                         name == "shared" || name == OVERRIDES_NAME))
                     {
-                        fail (node, "'@" + std::string (name) + "' has no arguments");
+                        fail (node, "wrong-annotation",
+                              "'@" + std::string (name) + "' has no arguments");
                     }
                     if (name == "exception" && owner->kind == NodeKind::Class)
                     {
-                        fail (node, "an exception is a class that inherits from 'Exception', such "
-                                    "as 'class NoMoneyException : Exception'");
+                        fail (node, "wrong-exception",
+                              "an exception is a class that inherits from 'Exception', such "
+                              "as 'class NoMoneyException : Exception'");
                     }
                     else if (name == "implements" && owner->kind == NodeKind::Class)
                     {
@@ -2724,7 +2762,7 @@ namespace levain
                     }
                     else if (name == "singleton" && owner->kind == NodeKind::Function)
                     {
-                        fail (node,
+                        fail (node, "wrong-annotation",
                               "'@singleton' stands before a class, whose object everybody gets "
                               "from its 'getInstance'");
                     }
@@ -2732,8 +2770,9 @@ namespace levain
                     {
                         if (owner->kind != NodeKind::Class)
                         {
-                            fail (node, "'@shared' stands before a class or an interface, whose "
-                                        "objects several tasks can use at once");
+                            fail (node, "wrong-shared",
+                                  "'@shared' stands before a class or an interface, whose "
+                                  "objects several tasks can use at once");
                         }
                         // requireShared () checks it
                     }
@@ -2741,8 +2780,9 @@ namespace levain
                     {
                         if (owner->kind != NodeKind::Function || owner->isStatic)
                         {
-                            fail (node, "'@overrides' stands before a function of an object, which "
-                                        "its class has because of an interface");
+                            fail (node, "wrong-annotation",
+                                  "'@overrides' stands before a function of an object, which "
+                                  "its class has because of an interface");
                         }
                         // checkMarks () compares it with the interfaces
                     }
@@ -2759,8 +2799,9 @@ namespace levain
                     {
                         if (owner->kind != NodeKind::For)
                         {
-                            fail (node, "'@parallel' stands before a loop through the elements of "
-                                        "an array");
+                            fail (node, "wrong-annotation",
+                                  "'@parallel' stands before a loop through the elements of "
+                                  "an array");
                         }
                         // checkFor () checks the loop
                     }
@@ -2770,8 +2811,9 @@ namespace levain
                             node->firstChild->kind != NodeKind::String ||
                             node->firstChild->next != nullptr)
                         {
-                            fail (node, "'@unproven' needs a reason, such as "
-                                        "@unproven (\"vendor library\")");
+                            fail (node, "wrong-annotation",
+                                  "'@unproven' needs a reason, such as "
+                                  "@unproven (\"vendor library\")");
                         }
                     }
                     else if (name == "context" && isBlock)
@@ -2790,16 +2832,17 @@ namespace levain
             {
                 if (owner->kind != NodeKind::Function || !owner->isStatic)
                 {
-                    fail (annotation, "a test is a 'static' function");
+                    fail (annotation, "wrong-test", "a test is a 'static' function");
                 }
                 if (!owner->tree->getName ().empty () && !owner->tree->isTest ())
                 {
-                    fail (annotation, "a test of a module is below a test directory, so that it "
-                                      "is not a part of the program");
+                    fail (annotation, "wrong-test",
+                          "a test of a module is below a test directory, so that it "
+                          "is not a part of the program");
                 }
                 if (owner->symbol->isTest)
                 {
-                    fail (annotation, "this is a test already");
+                    fail (annotation, "name-taken", "this is a test already");
                 }
                 owner->symbol->isTest = true;
                 std::set<std::string_view> names;
@@ -2809,13 +2852,13 @@ namespace levain
                     checkTestArgument (owner->symbol, argument);
                     if (!names.insert (argument->lexeme.text).second)
                     {
-                        fail (argument,
+                        fail (argument, "wrong-arguments",
                               "'" + std::string (argument->lexeme.text) + "' is there twice");
                     }
                 }
                 if (owner->symbol->expectsError && owner->symbol->expectedException != nullptr)
                 {
-                    fail (annotation,
+                    fail (annotation, "wrong-test",
                           "a test ends with an error or with an exception, not with both");
                 }
             }
@@ -2850,9 +2893,10 @@ namespace levain
                 }
                 else
                 {
-                    fail (argument, "a test can have 'errors: true', 'errors: IndexError', "
-                                    "'throws: SomeException', "
-                                    "'limit: 10s' and 'skip: \"the reason\"'");
+                    fail (argument, "wrong-test",
+                          "a test can have 'errors: true', 'errors: IndexError', "
+                          "'throws: SomeException', "
+                          "'limit: 10s' and 'skip: \"the reason\"'");
                 }
             }
 
@@ -2867,7 +2911,7 @@ namespace levain
                     std::from_chars (text.data (), text.data () + length, number);
                 if (result.ec != std::errc () || number == 0 || number > (isShort ? 3600000 : 3600))
                 {
-                    fail (node, "the limit of a test is from 1ms to 3600s");
+                    fail (node, "wrong-test", "the limit of a test is from 1ms to 3600s");
                 }
                 return int (isShort ? number : number * 1000);
             }
@@ -2880,7 +2924,7 @@ namespace levain
                 {
                     if (node->kind == NodeKind::Requires)
                     {
-                        fail (node, reason + ", so nobody can make sure of this");
+                        fail (node, "wrong-contract", reason + ", so nobody can make sure of this");
                     }
                 }
             }
@@ -2903,9 +2947,10 @@ namespace levain
                     const Type* type = infer (argument, nullptr);
                     if (!isContextType (type))
                     {
-                        fail (argument, "'@context (" + describePlace (argument) +
-                                            ")' needs a variable with a 'Context', and this is " +
-                                            type->name);
+                        fail (argument, "wrong-type",
+                              "'@context (" + describePlace (argument) +
+                                  ")' needs a variable with a 'Context', and this is " +
+                                  type->name);
                     }
                     const bool isLocked = argument->kind == NodeKind::Name &&
                                           argument->symbol->isElement &&
@@ -2920,8 +2965,9 @@ namespace levain
                     argument->lexeme.text != "limit" ||
                     argument->firstChild->kind != NodeKind::Size)
                 {
-                    fail (annotation, "write the limit of a context as @context (limit: 64MB), or "
-                                      "the name of one that is there as @context (shop)");
+                    fail (annotation, "wrong-context",
+                          "write the limit of a context as @context (limit: 64MB), or "
+                          "the name of one that is there as @context (shop)");
                 }
                 requireLimit (argument);
             }
@@ -2935,7 +2981,8 @@ namespace levain
                     std::from_chars (size.data (), size.data () + size.size () - 2, number);
                 if (result.ec != std::errc () || number == 0 || number > 4095)
                 {
-                    fail (argument, "the limit of a context is from 1 to 4095 KB, MB or GB");
+                    fail (argument, "wrong-context",
+                          "the limit of a context is from 1 to 4095 KB, MB or GB");
                 }
             }
 
@@ -2962,12 +3009,13 @@ namespace levain
                 Symbol* base = getClass (type);
                 if (base == nullptr)
                 {
-                    fail (node,
+                    fail (node, "unknown-name",
                           "there is no class named '" + name + "'" + proposeImport (node, name));
                 }
                 if (base->kind == SymbolKind::Enum)
                 {
-                    fail (node, "'" + base->name + "' is an enum, and nothing inherits from one");
+                    fail (node, "wrong-inheritance",
+                          "'" + base->name + "' is an enum, and nothing inherits from one");
                 }
                 if (m_stages[base] < BASE)
                 {
@@ -2982,7 +3030,7 @@ namespace levain
                 {
                     if (symbol->node->tree->getModule () != SYSTEM_MODULE)
                     {
-                        fail (node,
+                        fail (node, "wrong-exception",
                               "only a check makes an error, and it knows which one, so nothing "
                               "inherits from '" +
                                   base->name + "'");
@@ -2993,8 +3041,9 @@ namespace levain
                 }
                 if (endsWith (symbol->node->lexeme.text, EXCEPTION_NAME))
                 {
-                    fail (symbol->node, "only a class that inherits from 'Exception' has a name "
-                                        "that ends in 'Exception'");
+                    fail (symbol->node, "wrong-name",
+                          "only a class that inherits from 'Exception' has a name "
+                          "that ends in 'Exception'");
                 }
                 if (base->isInterface)
                 {
@@ -3003,15 +3052,17 @@ namespace levain
                 }
                 if (base->isSingleton)
                 {
-                    fail (node, "'" + base->name +
-                                    "' is a singleton, and an object of another class would be a "
-                                    "second one, so nothing inherits from it");
+                    fail (node, "wrong-singleton",
+                          "'" + base->name +
+                              "' is a singleton, and an object of another class would be a "
+                              "second one, so nothing inherits from it");
                 }
                 for (const Symbol* other = base; other != nullptr; other = other->base)
                 {
                     if (other == symbol)
                     {
-                        fail (node, "'" + symbol->name + "' cannot inherit from itself");
+                        fail (node, "wrong-inheritance",
+                              "'" + symbol->name + "' cannot inherit from itself");
                     }
                 }
                 const Node* next = base->node->declaredType;
@@ -3020,9 +3071,10 @@ namespace levain
                 bool isLast = next == nullptr || (further != nullptr && further->isInterface);
                 if (isLast && !hasVirtual (base->node))
                 {
-                    fail (node, "'" + base->name +
-                                    "' has no 'virtual' function, so nothing inherits from it; use "
-                                    "a field of this type");
+                    fail (node, "wrong-inheritance",
+                          "'" + base->name +
+                              "' has no 'virtual' function, so nothing inherits from it; use "
+                              "a field of this type");
                 }
                 symbol->base = base;
                 symbol->isOpen = true;
@@ -3060,31 +3112,36 @@ namespace levain
                 {
                     if (other == nullptr)
                     {
-                        fail (node, "there is no 'virtual' function '" + name +
-                                        "' that this could replace");
+                        fail (node, "wrong-override",
+                              "there is no 'virtual' function '" + name +
+                                  "' that this could replace");
                     }
                     if (!other->isVirtual)
                     {
-                        fail (node, "only a 'virtual' function can be replaced, and '" +
-                                        other->name + "' is none");
+                        fail (node, "wrong-override",
+                              "only a 'virtual' function can be replaced, and '" + other->name +
+                                  "' is none");
                     }
                     if (other->node->isPublic && owner->node->isPublic && !node->isPublic)
                     {
-                        fail (node, "'" + other->name + "' is public, so write 'public' here too");
+                        fail (node, "wrong-override",
+                              "'" + other->name + "' is public, so write 'public' here too");
                     }
                     member->overridden = other;
                     return;
                 }
                 if (other != nullptr && other->isVirtual && isFunction && !node->isStatic)
                 {
-                    fail (node, "this replaces '" + other->name + "', so write 'override'" +
-                                    (node->isVirtual ? " in place of 'virtual'" : ""));
+                    fail (node, "wrong-override",
+                          "this replaces '" + other->name + "', so write 'override'" +
+                              (node->isVirtual ? " in place of 'virtual'" : ""));
                 }
                 bool hasField = owner->base != nullptr && owner->base->findField (name) != nullptr;
                 if (other != nullptr || hasField)
                 {
-                    fail (node, "'" + owner->name + "' inherits '" + name + "' from '" +
-                                    owner->base->name + "', so this needs another name");
+                    fail (node, "wrong-override",
+                          "'" + owner->name + "' inherits '" + name + "' from '" +
+                              owner->base->name + "', so this needs another name");
                 }
             }
 
@@ -3127,14 +3184,16 @@ namespace levain
             {
                 if (annotation->firstChild == nullptr)
                 {
-                    fail (annotation, "'@implements' needs an interface, as in "
-                                      "'@implements (Clickable)'");
+                    fail (annotation, "wrong-annotation",
+                          "'@implements' needs an interface, as in "
+                          "'@implements (Clickable)'");
                 }
                 for (const Node* name = annotation->firstChild; name != nullptr; name = name->next)
                 {
                     if (name->kind != NodeKind::TypeName)
                     {
-                        fail (name, "'@implements' takes the names of interfaces");
+                        fail (name, "wrong-annotation",
+                              "'@implements' takes the names of interfaces");
                     }
                 }
             }
@@ -3170,10 +3229,11 @@ namespace levain
                 Symbol* interface = getClass (type);
                 if (interface == nullptr || !interface->isInterface)
                 {
-                    fail (node, "'" + type->name + "' is no interface" +
-                                    (isAfterColon ? "; a class has one base class at most, and it "
-                                                    "comes first"
-                                                  : ""));
+                    fail (node, "wrong-interface",
+                          "'" + type->name + "' is no interface" +
+                              (isAfterColon ? "; a class has one base class at most, and it "
+                                              "comes first"
+                                            : ""));
                 }
                 addInterface (symbol, interface, node, isAfterColon);
             }
@@ -3183,13 +3243,14 @@ namespace levain
             {
                 if (hasInterface (interface, symbol))
                 {
-                    fail (node, "'" + symbol->name + "' cannot have itself as an interface");
+                    fail (node, "wrong-interface",
+                          "'" + symbol->name + "' cannot have itself as an interface");
                 }
                 for (const Symbol* other : symbol->interfaces)
                 {
                     if (other == interface)
                     {
-                        fail (node, "'" + interface->name + "' is there twice");
+                        fail (node, "wrong-interface", "'" + interface->name + "' is there twice");
                     }
                 }
                 symbol->interfaces.push_back (interface);
@@ -3202,9 +3263,10 @@ namespace levain
                 {
                     if (symbol->isException)
                     {
-                        fail (node, "an exception is only known by its own class, so write "
-                                    "'@implements (" +
-                                        interface->name + ")'");
+                        fail (node, "wrong-exception",
+                              "an exception is only known by its own class, so write "
+                              "'@implements (" +
+                                  interface->name + ")'");
                     }
                     symbol->isOpen = true; // each object has a piece of memory of its own
                     interface->isUsed = true;
@@ -3243,14 +3305,15 @@ namespace levain
                         auto [found, isNew] = known.emplace (node->lexeme.text, origin);
                         if (own.count (name) != 0)
                         {
-                            report (own.at (name), "'" + symbol->name + "' has '" + name +
-                                                       "' already, from '" + other->name +
-                                                       "', so leave this out");
+                            report (own.at (name), "name-taken",
+                                    "'" + symbol->name + "' has '" + name + "' already, from '" +
+                                        other->name + "', so leave this out");
                         }
                         else if (!isNew && found->second != origin)
                         {
-                            report (use, "two of these interfaces have a function '" + name +
-                                             "', so none can have both");
+                            report (use, "wrong-interface",
+                                    "two of these interfaces have a function '" + name +
+                                        "', so none can have both");
                         }
                         else if (isNew)
                         {
@@ -3374,18 +3437,20 @@ namespace levain
                     const Symbol* interface = findPromise (symbol, name);
                     if (interface != nullptr && mark == nullptr)
                     {
-                        report (node, "'" + name + "' is a function of the interface '" +
-                                          interface->name +
-                                          "', so write '@overrides' on the line before it");
+                        report (node, "wrong-override",
+                                "'" + name + "' is a function of the interface '" +
+                                    interface->name +
+                                    "', so write '@overrides' on the line before it");
                     }
                     else if (interface == nullptr && mark != nullptr)
                     {
-                        report (mark, "'" + symbol->name + "' names no interface that has '" +
-                                          name + "'" +
-                                          (findInherited (symbol->base, name) != nullptr
-                                               ? "; for a function of the base class, write "
-                                                 "'override' alone"
-                                               : ""));
+                        report (mark, "wrong-override",
+                                "'" + symbol->name + "' names no interface that has '" + name +
+                                    "'" +
+                                    (findInherited (symbol->base, name) != nullptr
+                                         ? "; for a function of the base class, write "
+                                           "'override' alone"
+                                         : ""));
                     }
                 }
             }
@@ -3409,7 +3474,7 @@ namespace levain
                     Symbol* function = findInherited (symbol, std::string (node->lexeme.text));
                     if (!isA (function->type, other->type))
                     {
-                        report (function->node,
+                        report (function->node, "wrong-interface",
                                 "'" + other->name + "' returns any object with the interface '" +
                                     other->type->name + "', so '" + function->type->name +
                                     "' needs it after its ':', and not with '@implements'");
@@ -3488,19 +3553,19 @@ namespace levain
                 const Node* origin = getOrigin (other->node);
                 if (function == nullptr)
                 {
-                    fail (promise.use, "'" + symbol->name + "' has no function '" +
-                                           Program::getSourceLine (other->node) + "', as in '" +
-                                           other->owner->name + "'" +
-                                           explainNoDefault (symbol, other));
+                    fail (promise.use, "wrong-override",
+                          "'" + symbol->name + "' has no function '" +
+                              Program::getSourceLine (other->node) + "', as in '" +
+                              other->owner->name + "'" + explainNoDefault (symbol, other));
                 }
                 if (function->isTemplate)
                 {
-                    fail (function->node,
+                    fail (function->node, "wrong-override",
                           "'" + other->name + "' is no template, so this cannot be one");
                 }
                 if (other->node->isPublic && symbol->node->isPublic && !function->node->isPublic)
                 {
-                    fail (function->node,
+                    fail (function->node, "wrong-override",
                           "'" + other->name + "' is public, so write 'public' here too");
                 }
                 for (const Symbol* own = function; own != nullptr; own = own->overridden)
@@ -3519,14 +3584,15 @@ namespace levain
                     {
                         if (contract->kind == NodeKind::Requires)
                         {
-                            fail (promise.use, "'" + inherited->name +
-                                                   "' requires something that '" + other->name +
-                                                   "' does not say");
+                            fail (promise.use, "wrong-override",
+                                  "'" + inherited->name + "' requires something that '" +
+                                      other->name + "' does not say");
                         }
                     }
                     if (hasRequires (contracts))
                     {
                         fail (function->owner != symbol ? promise.use : function->node,
+                              "wrong-override",
                               "'" + other->name + "' requires something, and '" + inherited->name +
                                   "' does not say that");
                     }
@@ -3537,11 +3603,11 @@ namespace levain
                 {
                     if (contracts != nullptr)
                     {
-                        fail (promise.use, "'" + other->name + "' has a contract, and '" +
-                                               function->name + "' knows nothing about it, so '" +
-                                               symbol->name + "' has to replace it, or '" +
-                                               function->owner->name +
-                                               "' has to have the interface");
+                        fail (promise.use, "wrong-override",
+                              "'" + other->name + "' has a contract, and '" + function->name +
+                                  "' knows nothing about it, so '" + symbol->name +
+                                  "' has to replace it, or '" + function->owner->name +
+                                  "' has to have the interface");
                     }
                     return;
                 }
@@ -3550,9 +3616,10 @@ namespace levain
                     if (known.function == function &&
                         (hasRequires (contracts) || hasRequires (getPromised (known.promise))))
                     {
-                        fail (promise.use, "'" + known.promise->name + "' and '" + other->name +
-                                               "' are the same function here, and one of them "
-                                               "requires something that the other does not say");
+                        fail (promise.use, "wrong-override",
+                              "'" + known.promise->name + "' and '" + other->name +
+                                  "' are the same function here, and one of them "
+                                  "requires something that the other does not say");
                     }
                 }
                 function->isPromised = true;
@@ -3596,15 +3663,18 @@ namespace levain
                 if (parameters.size () != other->parameters.size ())
                 {
                     std::size_t count = other->parameters.size () - 1;
-                    fail (function->node, what + " has " + std::to_string (count) +
-                                              (count == 1 ? " parameter" : " parameters") + end);
+                    fail (function->node, "wrong-override",
+                          what + " has " + std::to_string (count) +
+                              (count == 1 ? " parameter" : " parameters") + end);
                 }
                 if (parameters[0]->isMutable != other->parameters[0]->isMutable)
                 {
-                    fail (function->node, what + (parameters[0]->isMutable
-                                                      ? " has 'const' after the ')', so this too"
-                                                      : " has no 'const' after the ')', so leave "
-                                                        "it out"));
+                    fail (function->node,
+                          parameters[0]->isMutable ? "missing-const" : "unneeded-const",
+                          what + (parameters[0]->isMutable
+                                      ? " has 'const' after the ')', so this too"
+                                      : " has no 'const' after the ')', so leave "
+                                        "it out"));
                 }
                 for (std::size_t i = 1; i < parameters.size (); ++i)
                 {
@@ -3613,7 +3683,7 @@ namespace levain
                     if (mine->name != theirs->name || mine->type != theirs->type ||
                         mine->isMutable != theirs->isMutable)
                     {
-                        fail (mine->node,
+                        fail (mine->node, "wrong-override",
                               "this has to be '" + std::string (theirs->isMutable ? "" : "const ") +
                                   theirs->type->name + " " + theirs->name + "', as in " + what);
                     }
@@ -3622,9 +3692,9 @@ namespace levain
                 bool isAny = interface != nullptr && interface->isInterface;
                 if (isAny && !hasInterface (getClass (function->type), interface))
                 {
-                    fail (function->node, what +
-                                              " returns an object of a class with the interface '" +
-                                              interface->name + "'" + end);
+                    fail (function->node, "wrong-interface",
+                          what + " returns an object of a class with the interface '" +
+                              interface->name + "'" + end);
                 }
                 if ((function->type != other->type && !isAny) ||
                     function->isReference != other->isReference ||
@@ -3633,7 +3703,7 @@ namespace levain
                     bool isConst =
                         !other->isMutable &&
                         (other->isReference || (isPlain (other->type) && other->type != m_nothing));
-                    fail (function->node,
+                    fail (function->node, "wrong-override",
                           what + " returns '" + (isConst ? "const " : "") +
                               (other->type == m_nothing ? "void" : other->type->name) +
                               (other->isReference ? "&" : "") + "'" + end);
@@ -3643,8 +3713,9 @@ namespace levain
                 {
                     if (node->kind == NodeKind::Requires)
                     {
-                        fail (node, "this has to do whatever " + what +
-                                        " does, so it cannot require anything else");
+                        fail (node, "wrong-override",
+                              "this has to do whatever " + what +
+                                  " does, so it cannot require anything else");
                     }
                 }
             }
@@ -3687,8 +3758,9 @@ namespace levain
                 std::string name (node->lexeme.text);
                 if (symbol->members.count (name) != 0)
                 {
-                    fail (node, "there is already something named '" + name + "' in '" +
-                                    symbol->name + "'");
+                    fail (node, "name-taken",
+                          "there is already something named '" + name + "' in '" + symbol->name +
+                              "'");
                 }
                 Symbol* member = m_program.addSymbol (
                     node->kind == NodeKind::Function ? SymbolKind::Function : SymbolKind::Constant,
@@ -3746,8 +3818,9 @@ namespace levain
                         if ((symbol->findField (name) != nullptr && !isInherited) ||
                             symbol->members.count (name) != 0)
                         {
-                            fail (node, "there is already something named '" + name + "' in '" +
-                                            symbol->name + "'");
+                            fail (node, "name-taken",
+                                  "there is already something named '" + name + "' in '" +
+                                      symbol->name + "'");
                         }
                         if (node->kind == NodeKind::Field)
                         {
@@ -3936,12 +4009,13 @@ namespace levain
                 }
                 if (symbol->isException)
                 {
-                    fail (symbol->node, "each 'throw' makes an exception, so none is a singleton");
+                    fail (symbol->node, "wrong-singleton",
+                          "each 'throw' makes an exception, so none is a singleton");
                 }
                 auto found = symbol->members.find (INSTANCE_NAME);
                 if (found == symbol->members.end () || !found->second->isSingleton)
                 {
-                    fail (symbol->node,
+                    fail (symbol->node, "wrong-singleton",
                           "a singleton needs a function that makes its object: 'static " +
                               symbol->name + "& getInstance ()'");
                 }
@@ -3952,19 +4026,22 @@ namespace levain
             {
                 if (function->isVirtual && line->kind == NodeKind::Parameter)
                 {
-                    fail (line, "a function that others can replace takes no function, since "
-                                "nobody knows which ones it gets");
+                    fail (line, "wrong-override",
+                          "a function that others can replace takes no function, since "
+                          "nobody knows which ones it gets");
                 }
                 if (function->isVirtual)
                 {
-                    fail (line, "a function that others can replace is no template, since nobody "
-                                "knows which types it needs");
+                    fail (line, "wrong-override",
+                          "a function that others can replace is no template, since nobody "
+                          "knows which types it needs");
                 }
                 if (function->isTest || function->isSingleton ||
                     (function->node->isStatic && function->node->lexeme.text == "main"))
                 {
-                    fail (line, "nobody gives this function any arguments, so nothing says what "
-                                "its types are");
+                    fail (line, "wrong-template",
+                          "nobody gives this function any arguments, so nothing says what "
+                          "its types are");
                 }
                 for (const Node* node = getFirstType (function->node); node != nullptr;
                      node = node->next)
@@ -4002,13 +4079,15 @@ namespace levain
                 }
                 if (!field->isReference && isSingletonType (field->type))
                 {
-                    fail (type, "'" + field->type->name +
-                                    "' is a singleton, and this field would hold a second one; "
-                                    "write '&' after its type to refer to it");
+                    fail (type, "wrong-singleton",
+                          "'" + field->type->name +
+                              "' is a singleton, and this field would hold a second one; "
+                              "write '&' after its type to refer to it");
                 }
                 if (field->isReference && !field->isMutable && isPlain (field->type))
                 {
-                    fail (type, field->type->name + " is always copied, so leave out '&'");
+                    fail (type, "unneeded-ampersand",
+                          field->type->name + " is always copied, so leave out '&'");
                 }
                 if (field->isReference && symbol->isOpen)
                 {
@@ -4016,7 +4095,7 @@ namespace levain
                 }
                 if (field->isReference && symbol->isException)
                 {
-                    fail (type,
+                    fail (type, "wrong-exception",
                           "an exception outlives its function, so it cannot refer to an object");
                 }
             }
@@ -4039,7 +4118,7 @@ namespace levain
                     type = type->element;
                     if (isSingletonType (type))
                     {
-                        fail (node,
+                        fail (node, "wrong-singleton",
                               "'" + type->name +
                                   "' is a singleton, and this would hold a second one; use '" +
                                   type->name + ".getInstance ()' where you need it");
@@ -4065,9 +4144,10 @@ namespace levain
                 }
                 if (m_classesAreKnown && isInside && holdsReferences (type))
                 {
-                    fail (node, "'" + type->element->name +
-                                    "' refers to other objects, so it "
-                                    "cannot be a part of anything");
+                    fail (node, "wrong-type",
+                          "'" + type->element->name +
+                              "' refers to other objects, so it "
+                              "cannot be a part of anything");
                 }
             }
 
@@ -4092,8 +4172,9 @@ namespace levain
             {
                 if (isTransactionType (type))
                 {
-                    fail (node, "a 'Transaction' belongs to its block, so it is only read and "
-                                "given to functions as a 'const' argument");
+                    fail (node, "wrong-transaction",
+                          "a 'Transaction' belongs to its block, so it is only read and "
+                          "given to functions as a 'const' argument");
                 }
                 if (isContextType (type) || (m_classesAreKnown && holdsContext (type)))
                 {
@@ -4105,14 +4186,15 @@ namespace levain
                 }
                 if (isExceptionType (type))
                 {
-                    fail (node, "'" + type->name +
-                                    "' is an exception, which is only thrown, caught and given to "
-                                    "functions as a 'const' argument, so nothing else can keep or "
-                                    "return one");
+                    fail (node, "wrong-exception",
+                          "'" + type->name +
+                              "' is an exception, which is only thrown, caught and given to "
+                              "functions as a 'const' argument, so nothing else can keep or "
+                              "return one");
                 }
                 if (isErrorType (type))
                 {
-                    fail (node,
+                    fail (node, "wrong-exception",
                           "'" + type->name +
                               "' is an error, which is only caught and given to functions as a "
                               "'const' argument, so nothing else can keep or return one; its "
@@ -4146,13 +4228,15 @@ namespace levain
                 }
                 if (state == 1)
                 {
-                    fail (symbol->node, "'" + symbol->name +
-                                            "' contains itself; use an array for the inner ones");
+                    fail (symbol->node, "impossible-type",
+                          "'" + symbol->name +
+                              "' contains itself; use an array for the inner ones");
                 }
                 state = 1;
                 if (symbol->isException && symbol->isOpen)
                 {
-                    fail (symbol->node, "an exception has no 'virtual' functions");
+                    fail (symbol->node, "wrong-exception",
+                          "an exception has no 'virtual' functions");
                 }
                 if (symbol->base != nullptr)
                 {
@@ -4188,19 +4272,21 @@ namespace levain
                         (field->type->is (TypeKind::Slice) || field->type->is (TypeKind::Optional));
                     if (isInside && holdsReferences (field->type))
                     {
-                        fail (field->node, "'" + field->type->element->name +
-                                               "' refers to other objects, so it cannot be a part "
-                                               "of anything");
+                        fail (field->node, "wrong-type",
+                              "'" + field->type->element->name +
+                                  "' refers to other objects, so it cannot be a part "
+                                  "of anything");
                     }
                     if (!field->isReference && field->type != nullptr &&
                         holdsReferences (field->type))
                     {
-                        fail (field->node, "a field of this type needs '&', since '" +
-                                               field->type->name + "' refers to other objects");
+                        fail (field->node, "missing-ampersand",
+                              "a field of this type needs '&', since '" + field->type->name +
+                                  "' refers to other objects");
                     }
                     if (symbol->isException && field->type != nullptr && holdsSlices (field->type))
                     {
-                        fail (field->node,
+                        fail (field->node, "lives-longer",
                               "an exception outlives the memory of its function, so it "
                               "cannot hold " +
                                   std::string (holdsOpen (field->type)
@@ -4278,8 +4364,9 @@ namespace levain
                 bool allowsInterface = std::exchange (m_allowsInterface, false);
                 if (isTaskName (node))
                 {
-                    fail (node, "a 'Task' is only the type of a variable that 'start' sets, in a "
-                                "'tasks' block");
+                    fail (node, "wrong-task",
+                          "a 'Task' is only the type of a variable that 'start' sets, in a "
+                          "'tasks' block");
                 }
                 if (node->kind == NodeKind::SliceType)
                 {
@@ -4295,7 +4382,7 @@ namespace levain
                     const Type* element = resolveType (node->firstChild);
                     if (element->is (TypeKind::Optional))
                     {
-                        fail (node, "a value cannot be optional twice");
+                        fail (node, "impossible-type", "a value cannot be optional twice");
                     }
                     const Type* type = m_program.getOptional (element);
                     requireNoReferences (node->firstChild, type);
@@ -4322,9 +4409,9 @@ namespace levain
                 m_program.arguments.push_back (size);
                 if (length < 1 || length > MAX_FIXED)
                 {
-                    fail (size, "the length of such an array is from 1 to " +
-                                    std::to_string (MAX_FIXED) +
-                                    ", since it is in the variable itself; use a T[] or a T[max]");
+                    fail (size, "impossible-type",
+                          "the length of such an array is from 1 to " + std::to_string (MAX_FIXED) +
+                              ", since it is in the variable itself; use a T[] or a T[max]");
                 }
                 if (m_classesAreKnown)
                 {
@@ -4341,9 +4428,10 @@ namespace levain
             {
                 if (countValues (type) > MAX_FIXED)
                 {
-                    fail (node, type->name + " has more than " + std::to_string (MAX_FIXED) +
-                                    " values in the variable itself; use a T[] or a T[max] for "
-                                    "some of them");
+                    fail (node, "impossible-type",
+                          type->name + " has more than " + std::to_string (MAX_FIXED) +
+                              " values in the variable itself; use a T[] or a T[max] for "
+                              "some of them");
                 }
             }
 
@@ -4434,8 +4522,9 @@ namespace levain
                     !type->is (TypeKind::Bool) && !type->is (TypeKind::Str) &&
                     !type->is (TypeKind::Enum) && type != m_char)
                 {
-                    fail (typeNode, "a constant is a number, a bool, a char, a String or the value "
-                                    "of an enum");
+                    fail (typeNode, "wrong-constant",
+                          "a constant is a number, a bool, a char, a String or the value "
+                          "of an enum");
                 }
                 Node* value = typeNode->next;
                 requireConstant (value);
@@ -4443,7 +4532,7 @@ namespace levain
                 if (type == m_str && value->kind != NodeKind::String &&
                     value->kind != NodeKind::Name)
                 {
-                    fail (value, "a constant String is a literal");
+                    fail (value, "wrong-constant", "a constant String is a literal");
                 }
                 // only now, so that a constant can use only those before it
                 node->symbol->type = type;
@@ -4475,7 +4564,7 @@ namespace levain
                     std::tie (constant->node->lexeme.line, constant->node->lexeme.column) >
                         std::tie (node->lexeme.line, node->lexeme.column))
                 {
-                    fail (node, "a constant can only use those before it");
+                    fail (node, "wrong-constant", "a constant can only use those before it");
                 }
                 if (constant->type != nullptr)
                 {
@@ -4492,7 +4581,8 @@ namespace levain
                 }
                 else if (m_beingChecked.count (constant) != 0)
                 {
-                    fail (node, "'" + constant->name + "' needs this constant for its own value");
+                    fail (node, "wrong-constant",
+                          "'" + constant->name + "' needs this constant for its own value");
                 }
                 if (constant->type == nullptr)
                 {
@@ -4508,7 +4598,8 @@ namespace levain
                 if (node->kind == NodeKind::Call || node->kind == NodeKind::Array ||
                     node->kind == NodeKind::ForAll || node->kind == NodeKind::Exists)
                 {
-                    fail (node, "a constant can only use literals, operators and constants");
+                    fail (node, "wrong-constant",
+                          "a constant can only use literals, operators and constants");
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
@@ -4528,7 +4619,8 @@ namespace levain
                     {
                         if (other->name == name)
                         {
-                            fail (node, "there is already a parameter named '" + name + "'");
+                            fail (node, "name-taken",
+                                  "there is already a parameter named '" + name + "'");
                         }
                     }
                     Symbol* symbol = m_program.addSymbol (SymbolKind::Variable, name, node);
@@ -4578,32 +4670,37 @@ namespace levain
                 }
                 else if (isSingletonType (function->type))
                 {
-                    fail (written, "'" + function->type->name +
-                                       "' is a singleton, so nobody can return a new one; use '" +
-                                       function->type->name + ".getInstance ()'");
+                    fail (written, "wrong-singleton",
+                          "'" + function->type->name +
+                              "' is a singleton, so nobody can return a new one; use '" +
+                              function->type->name + ".getInstance ()'");
                 }
                 else if (isPlain (function->type) && !result->isConst && !canBeOther)
                 {
-                    fail (result, "nobody can change this result, so write 'const " +
-                                      function->type->name + "'");
+                    fail (result, "missing-const",
+                          "nobody can change this result, so write 'const " + function->type->name +
+                              "'");
                 }
                 else if (!isPlain (function->type) && result->isConst &&
                          written->kind != NodeKind::ReferenceType)
                 {
-                    fail (result, "this result belongs to the caller, who can change it, so leave "
-                                  "out 'const'");
+                    fail (result, "unneeded-const",
+                          "this result belongs to the caller, who can change it, so leave "
+                          "out 'const'");
                 }
                 bool isNamedMain =
                     function->node->isStatic && function->node->lexeme.text == "main";
                 if (isNamedMain && (function->isTest || function->node->tree->isTest ()))
                 {
-                    fail (function->node, "'levain test' starts the tests, so they have no 'main'");
+                    fail (function->node, "wrong-test",
+                          "'levain test' starts the tests, so they have no 'main'");
                 }
                 if (function->isTest)
                 {
                     if (!function->parameters.empty () || function->type != m_nothing)
                     {
-                        fail (function->node, "a test takes no parameters and returns nothing");
+                        fail (function->node, "wrong-test",
+                              "a test takes no parameters and returns nothing");
                     }
                     requireNoRequires (function->node, "'levain test' calls this");
                     if (function->expectedError != nullptr)
@@ -4612,7 +4709,7 @@ namespace levain
                         const Type* type = resolveType (error);
                         if (!isErrorType (type))
                         {
-                            fail (error, "'" + type->name + "' is not an error");
+                            fail (error, "wrong-exception", "'" + type->name + "' is not an error");
                         }
                         error->symbol = type->symbol;
                     }
@@ -4626,14 +4723,16 @@ namespace levain
                 {
                     if (!function->parameters.empty () || function->type != m_nothing)
                     {
-                        fail (function->node, "'main' takes no parameters and returns nothing");
+                        fail (function->node, "wrong-arguments",
+                              "'main' takes no parameters and returns nothing");
                     }
                     // a module that others use can have one too, but it does not start anything
                     const std::string module = function->node->tree->getModule ();
                     const Symbol*& other = m_mains[module];
                     if (other != nullptr)
                     {
-                        fail (function->node, "there is already a program, '" + other->name + "'");
+                        fail (function->node, "name-taken",
+                              "there is already a program, '" + other->name + "'");
                     }
                     other = function;
                     requireNoRequires (function->node, "nobody in the program calls 'main'");
@@ -4651,21 +4750,24 @@ namespace levain
                 const Node* node = function->node;
                 if (!node->isStatic || !function->parameters.empty ())
                 {
-                    fail (node, "'getInstance' of a singleton is 'static' and has no parameters");
+                    fail (node, "wrong-singleton",
+                          "'getInstance' of a singleton is 'static' and has no parameters");
                 }
                 if (!function->isReference)
                 {
-                    fail (written == nullptr ? node : written,
+                    fail (written == nullptr ? node : written, "wrong-singleton",
                           "everybody gets the same singleton, so write '&' after its type");
                 }
                 if (function->type != function->owner->type)
                 {
-                    fail (written, "'getInstance' gives the object of its own class, '" +
-                                       function->owner->name + "'");
+                    fail (written, "wrong-singleton",
+                          "'getInstance' gives the object of its own class, '" +
+                              function->owner->name + "'");
                 }
                 if (holdsReferences (function->type))
                 {
-                    fail (written, "a singleton is an object that does not refer to others");
+                    fail (written, "wrong-singleton",
+                          "a singleton is an object that does not refer to others");
                 }
                 for (const Node* contract = node->firstChild->next->next->next->firstChild;
                      contract != nullptr; contract = contract->next)
@@ -4693,20 +4795,23 @@ namespace levain
             {
                 if (function->node->isStatic)
                 {
-                    fail (written, "a 'static' function has no object that it could hand out a "
-                                   "part of, so leave out '&'" +
-                                       std::string (function->node->lexeme.text == INSTANCE_NAME
-                                                        ? ", or mark the class with '@singleton'"
-                                                        : ""));
+                    fail (written, "unneeded-ampersand",
+                          "a 'static' function has no object that it could hand out a "
+                          "part of, so leave out '&'" +
+                              std::string (function->node->lexeme.text == INSTANCE_NAME
+                                               ? ", or mark the class with '@singleton'"
+                                               : ""));
                 }
                 if (!function->isMutable && isPlain (function->type))
                 {
-                    fail (written, function->type->name + " is always copied, so leave out '&'");
+                    fail (written, "unneeded-ampersand",
+                          function->type->name + " is always copied, so leave out '&'");
                 }
                 if (function->isMutable && function->node->isConst)
                 {
-                    fail (written, "the caller can change the object through this result, so write "
-                                   "'const' in front of it, or leave it out after the ')'");
+                    fail (written, "missing-const",
+                          "the caller can change the object through this result, so write "
+                          "'const' in front of it, or leave it out after the ')'");
                 }
             }
 
@@ -4749,7 +4854,7 @@ namespace levain
                                 const Node* object = findWholeObject (node);
                                 if (object != nullptr)
                                 {
-                                    fail (object,
+                                    fail (object, "wrong-release",
                                           "'" + function->name +
                                               "' also has to work after an error in the middle of "
                                               "a change, so its contract can only use the fields "
@@ -4794,7 +4899,7 @@ namespace levain
                 if (!ends && function->type != m_nothing &&
                     m_program.diagnostics.size () == mistakes)
                 {
-                    report (function->node,
+                    report (function->node, "missing-return",
                             "'" + function->name + "' can end without returning a value");
                 }
                 if (m_program.diagnostics.size () == mistakes)
@@ -4828,8 +4933,9 @@ namespace levain
             {
                 if (isThis (node))
                 {
-                    fail (node, "an invariant is what the functions of the object rely on, so it "
-                                "can only read the fields of 'this'");
+                    fail (node, "wrong-contract",
+                          "an invariant is what the functions of the object rely on, so it "
+                          "can only read the fields of 'this'");
                 }
                 if (node->kind == NodeKind::Member && node->firstChild->type != nullptr &&
                     getField (node) != nullptr)
@@ -4837,9 +4943,10 @@ namespace levain
                     const Symbol* field = getField (node);
                     if (field->isReference)
                     {
-                        fail (node, "'" + field->name +
-                                        "' refers to somebody else's object, which can change at "
-                                        "any time, so no invariant can be about it");
+                        fail (node, "wrong-contract",
+                              "'" + field->name +
+                                  "' refers to somebody else's object, which can change at "
+                                  "any time, so no invariant can be about it");
                     }
                     if (isThis (node->firstChild))
                     {
@@ -4847,10 +4954,11 @@ namespace levain
                         if (field->isMutable && base != nullptr &&
                             base->findField (field->name) != nullptr)
                         {
-                            fail (node, "the functions of '" + base->name + "' can change '" +
-                                            field->name +
-                                            "' and do not know this invariant, so it has to be "
-                                            "there");
+                            fail (node, "wrong-contract",
+                                  "the functions of '" + base->name + "' can change '" +
+                                      field->name +
+                                      "' and do not know this invariant, so it has to be "
+                                      "there");
                         }
                         return;
                     }
@@ -4930,10 +5038,10 @@ namespace levain
                     if (!isThis (node->firstChild) || m_function->enclosing != nullptr ||
                         m_function->node->isStatic)
                     {
-                        fail (place, "'" + node->firstChild->type->name +
-                                         "' has an invariant about '" +
-                                         std::string (node->lexeme.text) +
-                                         "', so only its own functions can change that");
+                        fail (place, "wrong-contract",
+                              "'" + node->firstChild->type->name + "' has an invariant about '" +
+                                  std::string (node->lexeme.text) +
+                                  "', so only its own functions can change that");
                     }
                 }
             }
@@ -4944,9 +5052,10 @@ namespace levain
             {
                 for (const Node* node : findGuarded (place))
                 {
-                    fail (place, "'" + node->firstChild->type->name + "' has an invariant about '" +
-                                     std::string (node->lexeme.text) +
-                                     "', so nobody else can get it to change it");
+                    fail (place, "wrong-contract",
+                          "'" + node->firstChild->type->name + "' has an invariant about '" +
+                              std::string (node->lexeme.text) +
+                              "', so nobody else can get it to change it");
                 }
             }
 
@@ -5049,7 +5158,7 @@ namespace levain
                 }
                 else
                 {
-                    report (symbol->node, message);
+                    report (symbol->node, "missing-const", message);
                 }
             }
 
@@ -5067,24 +5176,26 @@ namespace levain
                 }
                 if (argument->lexeme.text != "errors")
                 {
-                    fail (argument, "write 'errors' in front of the kind of an error");
+                    fail (argument, "wrong-contract",
+                          "write 'errors' in front of the kind of an error");
                 }
                 const Type* type = resolveType (argument->firstChild);
                 if (!isErrorType (type))
                 {
-                    fail (argument->firstChild, "'" + type->name + "' is not an error");
+                    fail (argument->firstChild, "wrong-exception",
+                          "'" + type->name + "' is not an error");
                 }
                 if ((getErrorKinds (type->symbol) & ~unsigned (INDEX_ERROR | ARITHMETIC_ERROR)) !=
                     0)
                 {
                     fail (
-                        argument->firstChild,
+                        argument->firstChild, "wrong-contract",
                         "only 'IndexError' and 'ArithmeticError' can be named; the others say who "
                         "found the mistake");
                 }
                 if (node->tree->getModule () != SYSTEM_MODULE)
                 {
-                    fail (argument->firstChild,
+                    fail (argument->firstChild, "wrong-contract",
                           "only the module 'system' names the kind of an error, so that it always "
                           "means the same");
                 }
@@ -5139,7 +5250,8 @@ namespace levain
                         type->symbol = resolveException (type);
                         if (isAnyException (type->symbol))
                         {
-                            fail (type, "this allows every exception, so leave it out");
+                            fail (type, "wrong-contract",
+                                  "this allows every exception, so leave it out");
                         }
                     }
                 }
@@ -5160,7 +5272,7 @@ namespace levain
                 const Type* type = resolveType (node);
                 if (!type->is (TypeKind::Class) || !type->symbol->isException)
                 {
-                    fail (node,
+                    fail (node, "wrong-exception",
                           "'" + type->name +
                               "' is not an exception, since it does not inherit from 'Exception'");
                 }
@@ -5177,8 +5289,9 @@ namespace levain
                 if (find (symbol->name) != nullptr ||
                     m_program.getBasicType (symbol->name) != nullptr)
                 {
-                    fail (symbol->node, "there is already something named '" + symbol->name +
-                                            "'; choose another name");
+                    fail (symbol->node, "name-taken",
+                          "there is already something named '" + symbol->name +
+                              "'; choose another name");
                 }
                 m_scopes.back ()[symbol->name] = symbol;
             }
@@ -5275,7 +5388,7 @@ namespace levain
                 {
                     if (ends)
                     {
-                        report (node, "this statement is never reached");
+                        report (node, "never-reached", "this statement is never reached");
                         break;
                     }
                     Symbol* transaction = nullptr;
@@ -5331,17 +5444,18 @@ namespace levain
                             checkStart (value);
                             if (value->type->element != m_nothing)
                             {
-                                fail (value, "nobody gets the result of this task, of type " +
-                                                 value->type->element->name +
-                                                 "; give the task a name");
+                                fail (value, "unused-result",
+                                      "nobody gets the result of this task, of type " +
+                                          value->type->element->name + "; give the task a name");
                             }
                             return false;
                         }
                         const Type* type = infer (value, nullptr);
                         if (type != m_nothing && !takesOut (value))
                         {
-                            fail (value, "the result of this call, of type " + type->name +
-                                             ", is not used");
+                            fail (value, "unused-result",
+                                  "the result of this call, of type " + type->name +
+                                      ", is not used");
                         }
                         return false;
                     }
@@ -5352,7 +5466,8 @@ namespace levain
                     {
                         if (m_inFinally)
                         {
-                            fail (node, "a 'finally' block cannot let an exception escape");
+                            fail (node, "wrong-jump",
+                                  "a 'finally' block cannot let an exception escape");
                         }
                         checkThrow (node);
                         return true;
@@ -5363,14 +5478,15 @@ namespace levain
                             (node->kind == NodeKind::Continue || m_switchDepth == 0))
                         {
                             requireNoTransaction (node);
-                            fail (node, "there is no loop to leave here");
+                            fail (node, "wrong-jump", "there is no loop to leave here");
                         }
                         if (node->kind == NodeKind::Break && m_parallel.scope != 0 &&
                             m_loopDepth == m_parallel.loopDepth &&
                             m_switchDepth == m_parallel.switchDepth)
                         {
-                            fail (node, "the other rounds of a '@parallel' loop run at the same "
-                                        "time, so none can end the loop");
+                            fail (node, "wrong-jump",
+                                  "the other rounds of a '@parallel' loop run at the same "
+                                  "time, so none can end the loop");
                         }
                         if (node->kind == NodeKind::Break && m_atBreak != nullptr)
                         {
@@ -5414,7 +5530,7 @@ namespace levain
                     case NodeKind::Assembly:
                         unsupported (node, "'@asm'");
                     default:
-                        fail (node, "this is not a statement");
+                        fail (node, "wrong-syntax", "this is not a statement");
                 }
             }
 
@@ -5525,9 +5641,10 @@ namespace levain
                     const auto& [value, other] = m_returned[i];
                     if (other == symbol && !isReleasable (value->type))
                     {
-                        report (value, "'" + symbol->name +
-                                           "' is released after this is returned, which can change "
-                                           "it; use 'copy'");
+                        report (value, "missing-copy",
+                                "'" + symbol->name +
+                                    "' is released after this is returned, which can change "
+                                    "it; use 'copy'");
                     }
                 }
                 return ends;
@@ -5589,18 +5706,19 @@ namespace levain
                 }
                 if (symbol->base != nullptr && !isReleasable (symbol->base->type))
                 {
-                    fail (symbol->node, "'" + symbol->name +
-                                            "' is a singleton, and could be copied "
-                                            "as a '" +
-                                            symbol->base->name +
-                                            "', so it cannot inherit from it; use a field of this "
-                                            "type");
+                    fail (symbol->node, "cannot-copy",
+                          "'" + symbol->name +
+                              "' is a singleton, and could be copied "
+                              "as a '" +
+                              symbol->base->name +
+                              "', so it cannot inherit from it; use a field of this "
+                              "type");
                 }
                 for (const Symbol* interface : symbol->open)
                 {
                     if (!isReleasable (interface->type))
                     {
-                        fail (symbol->node,
+                        fail (symbol->node, "cannot-copy",
                               "'" + symbol->name + "' is a singleton, and could be copied as a '" +
                                   interface->name + "', so write '@implements (" + interface->name +
                                   ")', or use a field of this type");
@@ -5628,7 +5746,7 @@ namespace levain
                 }
                 if (hasFields && !isOne)
                 {
-                    fail (field == nullptr ? symbol->node : field,
+                    fail (field == nullptr ? symbol->node : field, "wrong-release",
                           "this has to be released, so '" + symbol->name +
                               "' needs the interface 'Releasable', and nothing more");
                 }
@@ -5638,7 +5756,8 @@ namespace levain
                 }
                 if (symbol->isException)
                 {
-                    fail (symbol->node, "nobody owns an exception, so it cannot be 'Releasable'");
+                    fail (symbol->node, "wrong-release",
+                          "nobody owns an exception, so it cannot be 'Releasable'");
                 }
                 std::vector<const Symbol*> others (symbol->open.begin (), symbol->open.end ());
                 if (symbol->base != nullptr)
@@ -5649,11 +5768,11 @@ namespace levain
                 {
                     if (!isReleasable (other->type))
                     {
-                        fail (symbol->node, "'" + symbol->name + "' is 'Releasable' and '" +
-                                                other->name +
-                                                "' is not, so nobody would release it under that "
-                                                "name; '" +
-                                                other->name + "' needs the interface too");
+                        fail (symbol->node, "wrong-release",
+                              "'" + symbol->name + "' is 'Releasable' and '" + other->name +
+                                  "' is not, so nobody would release it under that "
+                                  "name; '" +
+                                  other->name + "' needs the interface too");
                     }
                 }
                 Symbol* release = findInherited (symbol, "release");
@@ -5666,19 +5785,20 @@ namespace levain
                 if (asked != symbol->members.end () && !asked->second->node->isAdded &&
                     release->owner != symbol && release->node->isAdded)
                 {
-                    fail (asked->second->node,
+                    fail (asked->second->node, "wrong-release",
                           "only you know what else has to be released here, so '" + symbol->name +
                               "' needs a 'release' of its own too");
                 }
                 if (field != nullptr && release->owner != symbol)
                 {
-                    fail (field, "this has to be released, so '" + symbol->name +
-                                     "' needs a 'release' of its own");
+                    fail (field, "wrong-release",
+                          "this has to be released, so '" + symbol->name +
+                              "' needs a 'release' of its own");
                 }
                 if (hasFields && release->owner == symbol && !release->parameters.empty () &&
                     !release->parameters[0]->isMutable)
                 {
-                    fail (release->node,
+                    fail (release->node, "unneeded-const",
                           "this also releases the fields, so leave out 'const' after "
                           "the ')'");
                 }
@@ -5700,8 +5820,9 @@ namespace levain
                 if (value->kind != NodeKind::Call || isReferenceCall (value) ||
                     value->symbol->kind == SymbolKind::Builtin)
                 {
-                    fail (value, "this is released by somebody else, and has one owner, so nobody "
-                                 "else can keep it; a function can get it as an argument");
+                    fail (value, "wrong-release",
+                          "this is released by somebody else, and has one owner, so nobody "
+                          "else can keep it; a function can get it as an argument");
                 }
             }
 
@@ -5711,7 +5832,8 @@ namespace levain
             {
                 if (getRoot (value) == nullptr)
                 {
-                    fail (value, "nobody releases this object; give it a name first");
+                    fail (value, "wrong-release",
+                          "nobody releases this object; give it a name first");
                 }
             }
 
@@ -5721,7 +5843,7 @@ namespace levain
             {
                 if (getRoot (value) == nullptr)
                 {
-                    fail (value,
+                    fail (value, "wrong-release",
                           "give this a name first, so that it is released if something fails");
                 }
                 if (value->kind != NodeKind::Name || !value->symbol->isOwner)
@@ -5730,14 +5852,16 @@ namespace levain
                 }
                 if (call != m_keeper)
                 {
-                    fail (value, "an object is only handed over to a new object that gets a name "
-                                 "or is returned");
+                    fail (value, "handed-over",
+                          "an object is only handed over to a new object that gets a name "
+                          "or is returned");
                 }
                 if (m_ownerBlocks.at (value->symbol) != m_blocks.back () && !m_isReturning)
                 {
-                    fail (value, "'" + value->symbol->name +
-                                     "' can only be handed over in the block that it is declared "
-                                     "in");
+                    fail (value, "handed-over",
+                          "'" + value->symbol->name +
+                              "' can only be handed over in the block that it is declared "
+                              "in");
                 }
                 m_gone.insert (value->symbol);
             }
@@ -5753,8 +5877,9 @@ namespace levain
                 }
                 if (call != m_keeper)
                 {
-                    fail (value, "an object is only handed over to a new object that gets a name "
-                                 "or is returned");
+                    fail (value, "handed-over",
+                          "an object is only handed over to a new object that gets a name "
+                          "or is returned");
                 }
                 if (m_isReturning)
                 {
@@ -5828,12 +5953,14 @@ namespace levain
             {
                 if (!isNewObject (value) || value->type != type)
                 {
-                    fail (value, "an exception has only one name, so this has to be a new '" +
-                                     type->name + "'");
+                    fail (value, "wrong-exception",
+                          "an exception has only one name, so this has to be a new '" + type->name +
+                              "'");
                 }
                 if (!node->isConst)
                 {
-                    fail (node, "nobody can change an exception, so write 'const'");
+                    fail (node, "missing-const",
+                          "nobody can change an exception, so write 'const'");
                 }
             }
 
@@ -5846,9 +5973,10 @@ namespace levain
                 const Type* type = infer (value, nullptr);
                 if (!isExceptionType (type))
                 {
-                    fail (node, "'" + type->name +
-                                    "' is not an exception, since it does not inherit from "
-                                    "'Exception'");
+                    fail (node, "wrong-exception",
+                          "'" + type->name +
+                              "' is not an exception, since it does not inherit from "
+                              "'Exception'");
                 }
                 if (isNewObject (value) ||
                     (value->kind == NodeKind::Name && m_newExceptions.count (value->symbol) != 0))
@@ -5861,14 +5989,16 @@ namespace levain
                     if (m_parallel.scope != 0 && !isDeclaredSince (m_parallel.scope, value->symbol))
                     {
                         // another thread has caught it
-                        fail (value, "a round of a '@parallel' loop cannot throw what a 'catch' "
-                                     "around the loop has caught; throw a new exception");
+                        fail (value, "parallel-loop",
+                              "a round of a '@parallel' loop cannot throw what a 'catch' "
+                              "around the loop has caught; throw a new exception");
                     }
                     node->isRethrown = true;
                     return;
                 }
-                fail (value, "only a new exception can be thrown, or the one that the innermost "
-                             "'catch' around this has caught");
+                fail (value, "wrong-exception",
+                      "only a new exception can be thrown, or the one that the innermost "
+                      "'catch' around this has caught");
             }
 
             void
@@ -5929,8 +6059,9 @@ namespace levain
                         requireCopy (child, isMutable);
                         if (isMutable && holdsSlices (type) && !isFresh (child))
                         {
-                            fail (child, "a variable that can change needs elements of its own; "
-                                         "use 'copy'");
+                            fail (child, "missing-copy",
+                                  "a variable that can change needs elements of its own; "
+                                  "use 'copy'");
                         }
                         requireNoAlias (child, type);
                     }
@@ -6018,54 +6149,61 @@ namespace levain
                 const Type* type = infer (target, nullptr);
                 if (target->kind == NodeKind::Call && !isReferenceCall (target))
                 {
-                    fail (target, "this is a new value, so nobody would see that it changes");
+                    fail (target, "unused-result",
+                          "this is a new value, so nobody would see that it changes");
                 }
                 const Symbol* root = requireMutable (target);
                 if (isReleasable (type))
                 {
-                    fail (target, "nobody would release the object that is here now, so it cannot "
-                                  "be replaced");
+                    fail (target, "wrong-release",
+                          "nobody would release the object that is here now, so it cannot "
+                          "be replaced");
                 }
                 if (target->kind == NodeKind::Member && getField (target) != nullptr &&
                     getField (target)->isReference && !isPlain (type))
                 {
-                    fail (target, "what '" + getField (target)->name +
-                                      "' refers to cannot be "
-                                      "replaced; change its fields");
+                    fail (target, "cannot-change",
+                          "what '" + getField (target)->name +
+                              "' refers to cannot be "
+                              "replaced; change its fields");
                 }
                 if (holdsReferences (type))
                 {
-                    fail (target, "'" + type->name +
-                                      "' refers to other objects, so it is only "
-                                      "made new and never replaced");
+                    fail (target, "cannot-change",
+                          "'" + type->name +
+                              "' refers to other objects, so it is only "
+                              "made new and never replaced");
                 }
                 if (target->kind == NodeKind::Name && root->name == "this")
                 {
-                    fail (target, "an object cannot be replaced from inside; change its fields");
+                    fail (target, "cannot-change",
+                          "an object cannot be replaced from inside; change its fields");
                 }
                 bool isOther =
                     target->kind == NodeKind::Name &&
                     (root->isParameter || root->isElement || root->node->kind == NodeKind::For);
                 if (isOpen (type) && (isOther || isReferenceCall (target)))
                 {
-                    fail (target, type->symbol->isInterface
-                                      ? "this can be an object of any class with the interface '" +
-                                            type->name + "', so it cannot be replaced"
-                                      : "this can be an object of a class that inherits from '" +
-                                            type->name +
-                                            "', so it cannot be replaced; change its fields");
+                    fail (target, "cannot-change",
+                          type->symbol->isInterface
+                              ? "this can be an object of any class with the interface '" +
+                                    type->name + "', so it cannot be replaced"
+                              : "this can be an object of a class that inherits from '" +
+                                    type->name + "', so it cannot be replaced; change its fields");
                 }
                 if (node->lexeme.text != "=")
                 {
                     if (!type->is (TypeKind::Int) && !type->is (TypeKind::Float))
                     {
-                        fail (node, "'" + std::string (node->lexeme.text) +
-                                        "' needs a number, and this is " + type->name);
+                        fail (node, "wrong-type",
+                              "'" + std::string (node->lexeme.text) +
+                                  "' needs a number, and this is " + type->name);
                     }
                     std::string_view op = getOperator (node);
                     if (type->is (TypeKind::Float) && (op == "%" || isBitOperator (op)))
                     {
-                        fail (node, "'" + std::string (node->lexeme.text) + "' needs an integer");
+                        fail (node, "wrong-type",
+                              "'" + std::string (node->lexeme.text) + "' needs an integer");
                     }
                     if (isShift (op))
                     {
@@ -6122,7 +6260,7 @@ namespace levain
                 if (holdsSlices (type) && root->isMutable && !isFresh (value) &&
                     !holdsContext (type))
                 {
-                    fail (value,
+                    fail (value, "missing-copy",
                           "a variable that can change needs elements of its own; use 'copy'");
                 }
                 requireOutlives (value, target, type);
@@ -6170,7 +6308,7 @@ namespace levain
                 }
                 if (value->symbol == target->symbol)
                 {
-                    fail (value, "this is '" + value->symbol->name + "' already");
+                    fail (value, "wrong-syntax", "this is '" + value->symbol->name + "' already");
                 }
                 handContextOver (value);
                 leaveName (value);
@@ -6182,9 +6320,10 @@ namespace levain
             {
                 if (m_blockOf.at (value->symbol) != m_blocks.back ())
                 {
-                    fail (value, "'" + value->symbol->name +
-                                     "' can only be handed over in the block that it is declared "
-                                     "in");
+                    fail (value, "handed-over",
+                          "'" + value->symbol->name +
+                              "' can only be handed over in the block that it is declared "
+                              "in");
                 }
                 m_gone.insert (value->symbol);
             }
@@ -6223,8 +6362,9 @@ namespace levain
                     isContextType (type) || !holdsContext (type) ? "a 'Context'"
                     : isForTasks (type) ? "'" + type->name + "' is for several tasks, so it"
                                         : "'" + type->name + "' has a 'Context', so it";
-                fail (value, what + " has one name and is not copied; a function can get it as an "
-                                    "argument, and 'return' and '=' can hand it over");
+                fail (value, "cannot-copy",
+                      what + " has one name and is not copied; a function can get it as an "
+                             "argument, and 'return' and '=' can hand it over");
             }
 
             /** The variable of a Context<T> gives it away. */
@@ -6233,13 +6373,15 @@ namespace levain
             {
                 if (isSingletonType (name->symbol->type))
                 {
-                    fail (name, "'" + name->symbol->name +
-                                    "' is a singleton, so it cannot be handed over");
+                    fail (name, "handed-over",
+                          "'" + name->symbol->name +
+                              "' is a singleton, so it cannot be handed over");
                 }
                 if (name->symbol->isParameter || name->symbol->isElement)
                 {
-                    fail (name, "'" + name->symbol->name +
-                                    "' belongs to the caller, so it cannot be handed over");
+                    fail (name, "handed-over",
+                          "'" + name->symbol->name +
+                              "' belongs to the caller, so it cannot be handed over");
                 }
                 requireNoBlock (name);
             }
@@ -6252,8 +6394,9 @@ namespace levain
                 {
                     if (arePartsOfEachOther (block->place, name))
                     {
-                        fail (name, "this block uses '" + describePlace (block->place) +
-                                        "', so nobody can replace it or hand it over in it");
+                        fail (name, "still-used",
+                              "this block uses '" + describePlace (block->place) +
+                                  "', so nobody can replace it or hand it over in it");
                     }
                 }
             }
@@ -6279,10 +6422,11 @@ namespace levain
                 if (isHandedOut (place) && uses (other, getRoot (place)->symbol) &&
                     !isUsedApart (place, other))
                 {
-                    fail (other, "a part of '" + getRoot (place)->symbol->name +
-                                     "' is changed in this statement, so nothing else in it can "
-                                     "use '" +
-                                     getRoot (place)->symbol->name + "'");
+                    fail (other, "still-used",
+                          "a part of '" + getRoot (place)->symbol->name +
+                              "' is changed in this statement, so nothing else in it can "
+                              "use '" +
+                              getRoot (place)->symbol->name + "'");
                 }
             }
 
@@ -6360,7 +6504,7 @@ namespace levain
             {
                 if (isInException (target) && regionOf (value) != STATIC_REGION)
                 {
-                    fail (value,
+                    fail (value, "lives-longer",
                           "an exception outlives the memory of its function, so its text has "
                           "to be a literal");
                 }
@@ -6380,14 +6524,15 @@ namespace levain
                     type = type->is (TypeKind::Optional) ? type->element : type;
                     if (isSingletonType (type))
                     {
-                        fail (object, "'" + type->name +
-                                          "' is a singleton that can change, so it has no other "
-                                          "name; use '" +
-                                          type->name + ".getInstance ()' where you need it");
+                        fail (object, "cannot-copy",
+                              "'" + type->name +
+                                  "' is a singleton that can change, so it has no other "
+                                  "name; use '" +
+                                  type->name + ".getInstance ()' where you need it");
                     }
-                    fail (object, std::string ("this copies an ") +
-                                      (isFixed (type) ? "array" : "object") +
-                                      ", so write 'copy (...)'");
+                    fail (object, "missing-copy",
+                          std::string ("this copies an ") + (isFixed (type) ? "array" : "object") +
+                              ", so write 'copy (...)'");
                 }
             }
 
@@ -6497,14 +6642,16 @@ namespace levain
                     region == INSIDE_REGION && (m_namedBlock != nullptr || canHaveLinks (owner));
                 if (!message.empty () && !isOpen && !canLiveLonger (value))
                 {
-                    fail (value, message == INSIDE ? describeInside (value) : message);
+                    fail (value, "lives-longer",
+                          message == INSIDE ? describeInside (value) : message);
                 }
                 if (owner != nullptr && owner->isParameter && owner->maker == nullptr &&
                     region != STATIC_REGION && holdsSlices (kept) && !isFresh (value))
                 {
-                    fail (value, "'" + owner->name +
-                                     "' belongs to the caller, and others can "
-                                     "still change this array; use 'copy'");
+                    fail (value, "missing-copy",
+                          "'" + owner->name +
+                              "' belongs to the caller, and others can "
+                              "still change this array; use 'copy'");
                 }
                 if (region != STATIC_REGION)
                 {
@@ -7518,7 +7665,8 @@ namespace levain
                 {
                     if (argument.copy->isOutward && holdsReferences (argument.copy->type))
                     {
-                        report (argument.copy, describeReferring (argument.copy->type));
+                        report (argument.copy, "cannot-copy",
+                                describeReferring (argument.copy->type));
                     }
                 }
                 for (const Stored& stored : m_stored)
@@ -7531,7 +7679,7 @@ namespace levain
                                             stored.name);
                     if (!message.empty ())
                     {
-                        report (stored.value,
+                        report (stored.value, "lives-longer",
                                 message == INSIDE ? describeInside (stored.value) : message);
                     }
                 }
@@ -7544,14 +7692,14 @@ namespace levain
                     const Origin origin = originOf (result.value);
                     if (origin.getRegion () > 0 && !isLinkOfParameter (result, origin))
                     {
-                        report (result.value, describeLostResult (result.value));
+                        report (result.value, "lives-longer", describeLostResult (result.value));
                     }
                 }
                 for (const Named& named : m_named)
                 {
                     if (getRegion (originOf (named.value), named.variable) == INSIDE_REGION)
                     {
-                        report (named.value, describeInside (named.value));
+                        report (named.value, "lives-longer", describeInside (named.value));
                     }
                 }
                 for (const Node* call : m_calls)
@@ -7563,7 +7711,8 @@ namespace levain
                     if (variable->node->kind == NodeKind::For &&
                         originOf (value).region == INSIDE_REGION)
                     {
-                        report (value, describeInside (value)); // the loop keeps the array
+                        report (value, "lives-longer",
+                                describeInside (value)); // the loop keeps the array
                     }
                     addSourcesOfLinks (variable, value);
                 }
@@ -7610,7 +7759,7 @@ namespace levain
                         home == nullptr && copy->context == 0 && source->isParameter;
                     if (source != home && isContextType (source->type) && !isOfThis)
                     {
-                        report (copy,
+                        report (copy, "lives-longer",
                                 describeWrongLink (source, home != nullptr ? "'" + home->name + "'"
                                                                            : "another context"));
                         return;
@@ -7749,9 +7898,10 @@ namespace levain
                 const bool makesMemory = needsCurrentContext (call, parameter);
                 if ((makesMemory || !parameter->kept.empty ()) && isInException (object))
                 {
-                    report (object, "'" + function +
-                                        "' can put a new text here, and an exception "
-                                        "outlives the memory of its function");
+                    report (object, "lives-longer",
+                            "'" + function +
+                                "' can put a new text here, and an exception "
+                                "outlives the memory of its function");
                     return;
                 }
                 if (const Node* home = findHome (object))
@@ -7763,7 +7913,7 @@ namespace levain
                 if (makesMemory &&
                     getRegion (sourcesOfKept (call, parameter), owner) == INSIDE_REGION)
                 {
-                    report (object,
+                    report (object, "lives-longer",
                             "'" + function +
                                 "' can keep a part of a 'Context' in this, which can go away "
                                 "sooner; give it a 'copy'");
@@ -7774,7 +7924,7 @@ namespace levain
                     if (owner == nullptr || owner->maker != nullptr ||
                         owner->depth != call->context)
                     {
-                        report (object, describeKeeping (function, owner));
+                        report (object, "lives-longer", describeKeeping (function, owner));
                     }
                     return;
                 }
@@ -7791,24 +7941,26 @@ namespace levain
                         }
                         if (other->isCaptured)
                         {
-                            report (object, describeKeeping (function, owner)); // nobody wrote it
+                            report (object, "lives-longer",
+                                    describeKeeping (function, owner)); // nobody wrote it
                         }
                         else if (owner == nullptr)
                         {
-                            report (value, "'" + function +
-                                               "' keeps this in an object that belongs to somebody "
-                                               "else, which can be there for longer");
+                            report (value, "lives-longer",
+                                    "'" + function +
+                                        "' keeps this in an object that belongs to somebody "
+                                        "else, which can be there for longer");
                         }
                         else if (isLink (value->type))
                         {
-                            report (value, describeInside (value));
+                            report (value, "lives-longer", describeInside (value));
                         }
                         else
                         {
-                            report (value, "'" + function + "' keeps this in " +
-                                               (owner->maker != nullptr ? "the singleton " : "") +
-                                               "'" + owner->name +
-                                               "', which is there for longer; use 'copy'");
+                            report (value, "lives-longer",
+                                    "'" + function + "' keeps this in " +
+                                        (owner->maker != nullptr ? "the singleton " : "") + "'" +
+                                        owner->name + "', which is there for longer; use 'copy'");
                         }
                     });
             }
@@ -7830,10 +7982,11 @@ namespace levain
                 {
                     if (!isContextType (home->type))
                     {
-                        report (object, function + " can make memory of this context, and '" +
-                                            home->symbol->name +
-                                            "' does not tell to which one this belongs; do that in "
-                                            "a function of the object");
+                        report (object, "wrong-context",
+                                function + " can make memory of this context, and '" +
+                                    home->symbol->name +
+                                    "' does not tell to which one this belongs; do that in "
+                                    "a function of the object");
                         return;
                     }
                     if (const std::size_t end = name.find ('_'); end != std::string::npos)
@@ -7841,20 +7994,20 @@ namespace levain
                         // a 'synchronized' block with several objects, which only names their
                         // contents
                         const std::string content = name.substr (end + 1);
-                        report (object, function +
-                                            " can make memory of this context for a part of '" +
-                                            content + "', which has its own; write '" +
-                                            home->type->name + " " + content +
-                                            "' in the 'synchronized' block, and call it in a block "
-                                            "with '@context (" +
-                                            content + ")'");
+                        report (object, "wrong-lock",
+                                function + " can make memory of this context for a part of '" +
+                                    content + "', which has its own; write '" + home->type->name +
+                                    " " + content +
+                                    "' in the 'synchronized' block, and call it in a block "
+                                    "with '@context (" +
+                                    content + ")'");
                         return;
                     }
-                    report (object, function + " can make memory of this context for a part of '" +
-                                        name +
-                                        "', which has its own; call it in a block with "
-                                        "'@context (" +
-                                        name + ")'");
+                    report (object, "wrong-context",
+                            function + " can make memory of this context for a part of '" + name +
+                                "', which has its own; call it in a block with "
+                                "'@context (" +
+                                name + ")'");
                     return;
                 }
                 forEachArgument (
@@ -7878,18 +8031,19 @@ namespace levain
                         }
                         if (isLink (value->type) && origin.isInside () && !other->isCaptured)
                         {
-                            report (value, message);
+                            report (value, "lives-longer", message);
                             return;
                         }
                         if (!isContextType (home->type))
                         {
-                            report (object, function + " keeps something in this, and '" +
-                                                home->symbol->name +
-                                                "' does not tell in which context it is; do that "
-                                                "in a function of the object");
+                            report (object, "wrong-context",
+                                    function + " keeps something in this, and '" +
+                                        home->symbol->name +
+                                        "' does not tell in which context it is; do that "
+                                        "in a function of the object");
                             return;
                         }
-                        report (other->isCaptured ? object : value,
+                        report (other->isCaptured ? object : value, "missing-copy",
                                 function + " keeps this in '" + name +
                                     "', to which it does not belong; use 'copy' to put it there");
                     });
@@ -7918,7 +8072,7 @@ namespace levain
             {
                 if (findSlice (value) != nullptr)
                 {
-                    fail (value,
+                    fail (value, "lives-longer",
                           "this is only a part of an array, made with 'slice', which does not "
                           "keep the array; use 'copy'");
                 }
@@ -7929,8 +8083,9 @@ namespace levain
             {
                 if (findSlice (value) != nullptr)
                 {
-                    fail (value, "a field with '&' cannot refer to a part of an array made with "
-                                 "'slice'; refer to the whole array");
+                    fail (value, "lives-longer",
+                          "a field with '&' cannot refer to a part of an array made with "
+                          "'slice'; refer to the whole array");
                 }
             }
 
@@ -7943,9 +8098,10 @@ namespace levain
                 bool isMutable = m_function->isMutable;
                 if (value->isMarked != isMutable)
                 {
-                    fail (value, isMutable ? "the caller can change this part, so write '&' in "
-                                             "front of it"
-                                           : "nobody can change this part, so leave out '&'");
+                    fail (value, isMutable ? "missing-ampersand" : "unneeded-ampersand",
+                          isMutable ? "the caller can change this part, so write '&' in "
+                                      "front of it"
+                                    : "nobody can change this part, so leave out '&'");
                 }
                 const Node* root = getRoot (value);
                 while (root != nullptr && root->symbol->source != nullptr)
@@ -7955,8 +8111,9 @@ namespace levain
                 if (root == nullptr || root->symbol->name != "this" ||
                     !isA (value->type, m_function->type))
                 {
-                    fail (value, "only a part of 'this' can be handed out; without the '&' after "
-                                 "the type, this is a new value");
+                    fail (value, "unneeded-ampersand",
+                          "only a part of 'this' can be handed out; without the '&' after "
+                          "the type, this is a new value");
                 }
                 if (isMutable)
                 {
@@ -7996,12 +8153,13 @@ namespace levain
             {
                 if (m_inFinally)
                 {
-                    fail (node, "a 'finally' block cannot return");
+                    fail (node, "wrong-jump", "a 'finally' block cannot return");
                 }
                 if (m_parallel.scope != 0)
                 {
-                    fail (node, "the other rounds of a '@parallel' loop run at the same time, so "
-                                "none can return");
+                    fail (node, "wrong-jump",
+                          "the other rounds of a '@parallel' loop run at the same time, so "
+                          "none can return");
                 }
                 requireNoTransaction (node);
                 Node* value = node->firstChild;
@@ -8014,14 +8172,14 @@ namespace levain
                 {
                     if (m_function->type != m_nothing)
                     {
-                        fail (node, "'" + m_function->name + "' returns " +
-                                        m_function->type->name);
+                        fail (node, "wrong-type",
+                              "'" + m_function->name + "' returns " + m_function->type->name);
                     }
                     return;
                 }
                 if (m_function->type == m_nothing)
                 {
-                    fail (value, "'" + m_function->name + "' returns nothing");
+                    fail (value, "wrong-type", "'" + m_function->name + "' returns nothing");
                 }
                 if (m_function->isReference)
                 {
@@ -8030,8 +8188,9 @@ namespace levain
                 }
                 if (value->isMarked)
                 {
-                    fail (value, "only a result with '&' after its type is a part that can change, "
-                                 "so leave out '&'");
+                    fail (value, "unneeded-ampersand",
+                          "only a result with '&' after its type is a part that can change, "
+                          "so leave out '&'");
                 }
                 m_instance = m_function->isSingleton ? value : nullptr;
                 m_target = nullptr;
@@ -8069,7 +8228,7 @@ namespace levain
                 {
                     if (regionOf (value) > 0 && !canLiveLonger (value) && !isLink (value->type))
                     {
-                        fail (value, describeLostResult (value));
+                        fail (value, "lives-longer", describeLostResult (value));
                     }
                     m_results.push_back (Result{value, m_function});
                 }
@@ -8095,7 +8254,8 @@ namespace levain
                 const Symbol* singleton = m_function->singleton;
                 if (singleton != nullptr && singleton->isMutable && canChangeOthers (value))
                 {
-                    fail (value, "a singleton that can change needs arrays of its own; use 'copy'");
+                    fail (value, "missing-copy",
+                          "a singleton that can change needs arrays of its own; use 'copy'");
                 }
                 if (holdsSlices (m_function->type))
                 {
@@ -8108,13 +8268,16 @@ namespace levain
                         }
                         if (alias->isParameter)
                         {
-                            fail (value, "'" + alias->name + "' belongs to the caller, who can "
-                                         "change it; use 'copy'");
+                            fail (value, "missing-copy",
+                                  "'" + alias->name +
+                                      "' belongs to the caller, who can "
+                                      "change it; use 'copy'");
                         }
                         if (isReferencePlace (value))
                         {
-                            fail (value, "this belongs to somebody else, who can change it; use "
-                                         "'copy'");
+                            fail (value, "missing-copy",
+                                  "this belongs to somebody else, who can change it; use "
+                                  "'copy'");
                         }
                         m_returned.emplace_back (value, alias);
                     }
@@ -8128,8 +8291,9 @@ namespace levain
                 const Type* type = infer (value, nullptr);
                 if (!type->is (TypeKind::Int) && !type->is (TypeKind::Enum) && type != m_char)
                 {
-                    fail (value, "'switch' works for integers, characters and enums, and this is " +
-                                     type->name);
+                    fail (value, "wrong-switch",
+                          "'switch' works for integers, characters and enums, and this is " +
+                              type->name);
                 }
                 std::set<std::string> numbers;
                 bool ends = false;
@@ -8166,13 +8330,14 @@ namespace levain
                     expect (label, type);
                     if (!findNumber (label, number))
                     {
-                        fail (label, "a 'case' is a literal, a constant that is one, or the value "
-                                     "of an enum");
+                        fail (label, "wrong-switch",
+                              "a 'case' is a literal, a constant that is one, or the value "
+                              "of an enum");
                     }
                 }
                 if (!numbers.insert (number).second)
                 {
-                    fail (label, "this 'switch' has the same 'case' already");
+                    fail (label, "wrong-switch", "this 'switch' has the same 'case' already");
                 }
             }
 
@@ -8253,9 +8418,10 @@ namespace levain
                 bool isMutable = node->declaredType->kind == NodeKind::ReferenceType;
                 if (isHandedOut (values))
                 {
-                    fail (values, "a part that can change is only handed out for one statement, and "
-                                  "a loop is longer; use a result with 'const' and '&' to read it, "
-                                  "or make the loop in a function of its class");
+                    fail (values, "wrong-loop",
+                          "a part that can change is only handed out for one statement, and "
+                          "a loop is longer; use a result with 'const' and '&' to read it, "
+                          "or make the loop in a function of its class");
                 }
                 std::vector<const Symbol*> changes = findMutableSlices (values);
                 const Node* root = getRoot (values);
@@ -8329,19 +8495,22 @@ namespace levain
                 const Node* values = node->firstChild->next;
                 if (!type->is (TypeKind::Slice))
                 {
-                    fail (values, "'@parallel' stands before a loop through the elements of an "
-                                  "array");
+                    fail (values, "parallel-loop",
+                          "'@parallel' stands before a loop through the elements of an "
+                          "array");
                 }
                 if (node->declaredType->kind != NodeKind::ReferenceType)
                 {
-                    fail (node, "a round of a '@parallel' loop can only change its own element, so "
-                                "write '&' after the type of '" +
-                                    std::string (node->lexeme.text) + "'");
+                    fail (node, "parallel-loop",
+                          "a round of a '@parallel' loop can only change its own element, so "
+                          "write '&' after the type of '" +
+                              std::string (node->lexeme.text) + "'");
                 }
                 if (const Node* invariant = values->next->firstChild)
                 {
-                    fail (invariant, "the rounds of a '@parallel' loop have no order, so it has no "
-                                     "'invariant'");
+                    fail (invariant, "parallel-loop",
+                          "the rounds of a '@parallel' loop have no order, so it has no "
+                          "'invariant'");
                 }
             }
 
@@ -8430,8 +8599,9 @@ namespace levain
             {
                 if (getRoot (queue) == nullptr)
                 {
-                    fail (queue, "nobody else has this queue, so nothing can come; give it a name "
-                                 "first");
+                    fail (queue, "wrong-queue",
+                          "nobody else has this queue, so nothing can come; give it a name "
+                          "first");
                 }
             }
 
@@ -8483,16 +8653,18 @@ namespace levain
                             value->next = nullptr;
                             if (const Node* leave = findBreak (body))
                             {
-                                fail (leave, "a 'case' of 'wait' ends by itself, so "
-                                             "'break' could also mean the loop around "
-                                             "it; leave it out, or set a variable for "
-                                             "the loop");
+                                fail (leave, "wrong-queue",
+                                      "a 'case' of 'wait' ends by itself, so "
+                                      "'break' could also mean the loop around "
+                                      "it; leave it out, or set a variable for "
+                                      "the loop");
                             }
                             if (isLimit (part))
                             {
                                 if (next != nullptr)
                                 {
-                                    fail (next, "'case within' comes last, and only once");
+                                    fail (next, "wrong-queue",
+                                          "'case within' comes last, and only once");
                                 }
                                 limit = value;
                                 m_usesDuration = true;
@@ -8575,14 +8747,14 @@ namespace levain
             {
                 if (!isQueueType (infer (queue, nullptr)))
                 {
-                    fail (queue,
+                    fail (queue, "wrong-queue",
                           "'wait' is for a 'MessageQueue', and this is " + queue->type->name);
                 }
                 requireKnownQueue (queue);
                 const std::string text (part->lexeme.text);
                 if (find (text) != nullptr)
                 {
-                    fail (part,
+                    fail (part, "name-taken",
                           "there is already something named '" + text + "'; choose another name");
                 }
                 m_known.insert (queue);
@@ -8606,13 +8778,14 @@ namespace levain
                 const std::string text (node->lexeme.text);
                 if (node->declaredType->kind == NodeKind::ReferenceType)
                 {
-                    fail (node->declaredType, "a message is not a part of the queue, so leave out "
-                                              "'&' and write 'const'");
+                    fail (node->declaredType, "unneeded-ampersand",
+                          "a message is not a part of the queue, so leave out "
+                          "'&' and write 'const'");
                 }
                 requireKnownQueue (queue);
                 if (find (text) != nullptr)
                 {
-                    fail (node,
+                    fail (node, "name-taken",
                           "there is already something named '" + text + "'; choose another name");
                 }
                 queue->next = nullptr;
@@ -8674,8 +8847,9 @@ namespace levain
                 bool isIterator = !hasSystemInterface (symbol, start + "Iterable");
                 if (isIterator && !hasSystemInterface (symbol, start + "Iterator"))
                 {
-                    fail (values, "this loop needs an array or an object with the interface '" +
-                                      start + "Iterable', and this is " + type->name);
+                    fail (values, "wrong-loop",
+                          "this loop needs an array or an object with the interface '" + start +
+                              "Iterable', and this is " + type->name);
                 }
                 if (isMutable && getRoot (values) != nullptr)
                 {
@@ -8683,15 +8857,16 @@ namespace levain
                 }
                 if (isIterator && getRoot (values) != nullptr)
                 {
-                    fail (values,
+                    fail (values, "wrong-loop",
                           std::string ("the loop would change this iterator; ") +
                               (isMutable ? "" : "use 'while' with 'hasNext' and 'next', or ") +
                               "give the loop what the iterator goes through");
                 }
                 if (find (std::string (node->lexeme.text)) != nullptr)
                 {
-                    fail (node, "there is already something named '" +
-                                    std::string (node->lexeme.text) + "'; choose another name");
+                    fail (node, "name-taken",
+                          "there is already something named '" + std::string (node->lexeme.text) +
+                              "'; choose another name");
                 }
                 Node* written = values;
                 values->next = nullptr;
@@ -8777,7 +8952,7 @@ namespace levain
                     resolveType (isReference ? node->declaredType->firstChild : node->declaredType);
                 if (type != element)
                 {
-                    fail (node->declaredType,
+                    fail (node->declaredType, "wrong-type",
                           "the elements are " + element->name + ", and not " + type->name);
                 }
             }
@@ -8870,8 +9045,9 @@ namespace levain
                     if (isTransaction)
                     {
                         const std::string name (node->lexeme.text);
-                        fail (node, "a 'transaction (" + name + ")' declares '" + name +
-                                        "' itself, so leave this line out");
+                        fail (node, "wrong-transaction",
+                              "a 'transaction (" + name + ")' declares '" + name +
+                                  "' itself, so leave this line out");
                     }
                     if (!node->isAdded && !(type->is (TypeKind::Class) && holdsContext (type)))
                     {
@@ -8879,13 +9055,15 @@ namespace levain
                     }
                     if (type->is (TypeKind::Optional) && !node->isAdded)
                     {
-                        fail (node, "a variable that can be null gets a value from the start, such "
-                                    "as '= null'");
+                        fail (node, "missing-value",
+                              "a variable that can be null gets a value from the start, such "
+                              "as '= null'");
                     }
                     if (isSingletonType (type) || holdsReferences (type))
                     {
-                        fail (node, "a 'transaction' cannot copy a '" + type->name +
-                                        "', so this variable needs a value from the start");
+                        fail (node, "missing-value",
+                              "a 'transaction' cannot copy a '" + type->name +
+                                  "', so this variable needs a value from the start");
                     }
                 }
                 catch (const Mistake&)
@@ -8919,21 +9097,24 @@ namespace levain
                 }
                 if (isTransactionType (symbol->type))
                 {
-                    fail (place, "'" + symbol->name +
-                                     "' has no value here, since its 'transaction' has not ended "
-                                     "for certain");
+                    fail (place, "missing-value",
+                          "'" + symbol->name +
+                              "' has no value here, since its 'transaction' has not ended "
+                              "for certain");
                 }
                 for (const auto& [transaction, variables] : m_completed)
                 {
                     if (variables.count (const_cast<Symbol*> (symbol)) != 0)
                     {
-                        fail (place, "'" + symbol->name + "' only has a value where '" +
-                                         transaction->name + ".isSuccessful ()' is known to hold");
+                        fail (place, "missing-value",
+                              "'" + symbol->name + "' only has a value where '" +
+                                  transaction->name + ".isSuccessful ()' is known to hold");
                     }
                 }
-                fail (place, "'" + symbol->name +
-                                 "' has no value yet; only the 'complete' part of a 'transaction' "
-                                 "gives it one");
+                fail (place, "missing-value",
+                      "'" + symbol->name +
+                          "' has no value yet; only the 'complete' part of a 'transaction' "
+                          "gives it one");
             }
 
             /** What stands for a field of a 'Transaction' in m_present, or nothing. */
@@ -9009,8 +9190,9 @@ namespace levain
             {
                 if (m_firstPart != 0)
                 {
-                    fail (node, "nothing leaves a 'transaction' halfway but an exception or an "
-                                "error; use 'throw' to give up");
+                    fail (node, "wrong-transaction",
+                          "nothing leaves a 'transaction' halfway but an exception or an "
+                          "error; use 'throw' to give up");
                 }
             }
 
@@ -9035,13 +9217,15 @@ namespace levain
             {
                 if (m_setLater.count (symbol) != 0)
                 {
-                    fail (place, "another 'transaction' sets '" + symbol->name +
-                                     "' already, and it can only get a value once");
+                    fail (place, "wrong-transaction",
+                          "another 'transaction' sets '" + symbol->name +
+                              "' already, and it can only get a value once");
                 }
                 if (m_laterRounds[symbol] != m_rounds)
                 {
-                    fail (place, "each round of the loop would set '" + symbol->name +
-                                     "', so declare it in the loop");
+                    fail (place, "wrong-loop",
+                          "each round of the loop would set '" + symbol->name +
+                              "', so declare it in the loop");
                 }
                 m_setLater.insert (symbol);
             }
@@ -9062,9 +9246,10 @@ namespace levain
                         return;
                     }
                 }
-                fail (place, "'" + symbol->name +
-                                 "' is from outside of the outer 'transaction', which can still "
-                                 "fail after this one has set it");
+                fail (place, "wrong-transaction",
+                      "'" + symbol->name +
+                          "' is from outside of the outer 'transaction', which can still "
+                          "fail after this one has set it");
             }
 
             /**
@@ -9116,16 +9301,18 @@ namespace levain
                     (value->kind != NodeKind::Name &&
                      !(isCopied && value->lastChild->kind == NodeKind::Name)))
                 {
-                    fail (statement, "'complete' only sets variables to what the first part has "
-                                     "made, as in 'config = copy (loaded)'; do the rest after "
-                                     "the block");
+                    fail (statement, "wrong-transaction",
+                          "'complete' only sets variables to what the first part has "
+                          "made, as in 'config = copy (loaded)'; do the rest after "
+                          "the block");
                 }
                 std::string name (target->lexeme.text);
                 Symbol* symbol = find (name);
                 if (symbol == nullptr)
                 {
-                    fail (target, "there is nothing named '" + name +
-                                      "'; what 'complete' sets is declared before the block");
+                    fail (target, "wrong-transaction",
+                          "there is nothing named '" + name +
+                              "'; what 'complete' sets is declared before the block");
                 }
                 if (symbol->type == nullptr)
                 {
@@ -9135,9 +9322,10 @@ namespace levain
                     symbol->isElement || symbol->isCaptured || symbol->maker != nullptr ||
                     symbol->node->kind != NodeKind::Let || isTransactionType (symbol->type))
                 {
-                    fail (target, "'complete' only sets variables that the function declares "
-                                  "itself, and '" +
-                                      name + "' is none");
+                    fail (target, "wrong-transaction",
+                          "'complete' only sets variables that the function declares "
+                          "itself, and '" +
+                              name + "' is none");
                 }
                 requireInFirstPart (target, symbol);
                 if (isLater (symbol))
@@ -9148,7 +9336,7 @@ namespace levain
                 {
                     if (isReleasable (symbol->type) || holdsReferences (symbol->type))
                     {
-                        fail (target,
+                        fail (target, "cannot-change",
                               "'" + symbol->type->name + "' is only made new and never replaced");
                     }
                     // it is set completely or not at all, so a 'try' around it does not matter
@@ -9200,15 +9388,16 @@ namespace levain
                 }
                 if (!isInside || !symbol->isOwner)
                 {
-                    fail (name,
+                    fail (name, "handed-over",
                           "only an object that the first part has made and releases itself can "
                           "be handed over");
                 }
                 m_originals[copy] = symbol;
                 if (!m_handedOver.insert (symbol).second)
                 {
-                    fail (name, "'" + symbol->name +
-                                    "' is handed over twice, and only one variable can release it");
+                    fail (name, "handed-over",
+                          "'" + symbol->name +
+                              "' is handed over twice, and only one variable can release it");
                 }
             }
 
@@ -9286,7 +9475,7 @@ namespace levain
                 if ((isContext || isReleasable (target->type)) && value->kind == NodeKind::Call)
                 {
                     std::string name (value->lastChild->lexeme.text);
-                    fail (value,
+                    fail (value, "handed-over",
                           "this is handed over and not copied, so write only '" + name + "'");
                 }
                 if (isReleasable (target->type) && value->kind == NodeKind::Name)
@@ -9334,10 +9523,11 @@ namespace levain
                 {
                     if (hasMemoryOutside (target->type))
                     {
-                        fail (value, "'" + target->type->name +
-                                         "' has a text or an array next to its 'Context', which is "
-                                         "in the memory of the block; hand over the 'Context', and "
-                                         "make the object after the block");
+                        fail (value, "missing-copy",
+                              "'" + target->type->name +
+                                  "' has a text or an array next to its 'Context', which is "
+                                  "in the memory of the block; hand over the 'Context', and "
+                                  "make the object after the block");
                     }
                     return;
                 }
@@ -9345,8 +9535,9 @@ namespace levain
                 const Type* inner = type->is (TypeKind::Optional) ? type->element : type;
                 if (value->kind == NodeKind::Name && (holdsPointers (type) || isInPlace (inner)))
                 {
-                    fail (value, "the memory of the block goes away, so write 'copy (" +
-                                     std::string (value->lexeme.text) + ")'");
+                    fail (value, "missing-copy",
+                          "the memory of the block goes away, so write 'copy (" +
+                              std::string (value->lexeme.text) + ")'");
                 }
             }
 
@@ -9470,7 +9661,8 @@ namespace levain
                     Symbol* symbol = findCompleted (statement);
                     if (!variables.insert (symbol).second)
                     {
-                        fail (statement, "'" + symbol->name + "' is set twice");
+                        fail (statement, "wrong-transaction",
+                              "'" + symbol->name + "' is set twice");
                     }
                     targets.emplace_back (statement, symbol);
                     if (isLater (symbol))
@@ -9602,14 +9794,16 @@ namespace levain
             {
                 if (!isTaskName (node))
                 {
-                    fail (node, "what 'start' gives is a 'Task' from the module 'system', as in "
-                                "'const Task<int64> sum = start Main.sum (values)'");
+                    fail (node, "wrong-task",
+                          "what 'start' gives is a 'Task' from the module 'system', as in "
+                          "'const Task<int64> sum = start Main.sum (values)'");
                 }
                 Node* result = node->firstChild;
                 if (result == nullptr || result->next != nullptr || !isTypeNode (result))
                 {
-                    fail (node, "write what the function returns, as in 'Task<int64>' or "
-                                "'Task<void>'");
+                    fail (node, "wrong-task",
+                          "write what the function returns, as in 'Task<int64>' or "
+                          "'Task<void>'");
                 }
                 bool isVoid = result->lexeme.text == "void" && result->kind == NodeKind::TypeName;
                 return m_program.getTask (isVoid ? m_nothing : resolveType (result));
@@ -9625,17 +9819,18 @@ namespace levain
                     const Type* type = resolveTask (node->firstChild);
                     if (start->kind != NodeKind::Start)
                     {
-                        fail (start, "only 'start' makes a task, as in 'start Main.sum (values)'");
+                        fail (start, "wrong-task",
+                              "only 'start' makes a task, as in 'start Main.sum (values)'");
                     }
                     checkStart (start);
                     if (start->type != type)
                     {
-                        fail (start,
+                        fail (start, "wrong-type",
                               "expected " + type->name + ", but this is " + start->type->name);
                     }
                     if (!node->isConst)
                     {
-                        fail (node, "nobody can change a 'Task', so write 'const'");
+                        fail (node, "wrong-task", "nobody can change a 'Task', so write 'const'");
                     }
                 }
                 catch (const Mistake&)
@@ -9673,28 +9868,32 @@ namespace levain
                 Node* call = node->firstChild;
                 if (m_group == nullptr)
                 {
-                    fail (node, "a task needs a 'tasks' block around it, which waits for its end");
+                    fail (node, "wrong-task",
+                          "a task needs a 'tasks' block around it, which waits for its end");
                 }
                 if (m_context != m_group->context)
                 {
-                    fail (node, "a task can run for longer than the memory of the '@context' or "
-                                "'transaction' block around it, so start it outside of that");
+                    fail (node, "wrong-task",
+                          "a task can run for longer than the memory of the '@context' or "
+                          "'transaction' block around it, so start it outside of that");
                 }
                 const Type* type = infer (call, nullptr);
                 if (call->kind != NodeKind::Call || call->symbol->kind != SymbolKind::Function)
                 {
-                    fail (node, "only a call of a function of a class can be a task");
+                    fail (node, "wrong-task", "only a call of a function of a class can be a task");
                 }
                 if (const Node* sent = getSent (call))
                 {
-                    fail (sent, "a task cannot hand over what others have, so send '" +
-                                    sent->symbol->name + "' without 'start'");
+                    fail (sent, "wrong-task",
+                          "a task cannot hand over what others have, so send '" +
+                              sent->symbol->name + "' without 'start'");
                 }
                 const std::string& name = call->symbol->name;
                 if (call->symbol->isReference || holdsReferences (type))
                 {
-                    fail (node, "the result of '" + name +
-                                    "' refers to something else, so it cannot be that of a task");
+                    fail (node, "wrong-task",
+                          "the result of '" + name +
+                              "' refers to something else, so it cannot be that of a task");
                 }
                 if (holdsContext (type) && !isContextType (type))
                 {
@@ -9702,15 +9901,17 @@ namespace levain
                 }
                 if (isReleasable (type))
                 {
-                    fail (node, "'" + name +
-                                    "' returns something that has to be released, and nobody "
-                                    "would do that if its task is stopped");
+                    fail (node, "wrong-task",
+                          "'" + name +
+                              "' returns something that has to be released, and nobody "
+                              "would do that if its task is stopped");
                 }
                 if (holdsLinks (type) && !isContextType (type))
                 {
-                    fail (node, "'" + name +
-                                    "' returns a link, which cannot leave its task; let it put "
-                                    "the link into the context");
+                    fail (node, "wrong-task",
+                          "'" + name +
+                              "' returns a link, which cannot leave its task; let it put "
+                              "the link into the context");
                 }
                 const Node* child = call->firstChild->next;
                 for (const Symbol* parameter : call->symbol->parameters)
@@ -9752,8 +9953,9 @@ namespace levain
                 }
                 if (isHandedOut (value))
                 {
-                    fail (value, "a part that a function hands out so that it can change is only "
-                                 "used in this statement, and the task runs for longer");
+                    fail (value, "still-used",
+                          "a part that a function hands out so that it can change is only "
+                          "used in this statement, and the task runs for longer");
                 }
                 const Node* place = value;
                 while (isSliceCall (place))
@@ -9765,8 +9967,9 @@ namespace levain
                 {
                     if (holdsReferences (value->type))
                     {
-                        fail (value, "this refers to something else, so give it a name first, "
-                                     "directly in the 'tasks' block or outside of it");
+                        fail (value, "wrong-task",
+                              "this refers to something else, so give it a name first, "
+                              "directly in the 'tasks' block or outside of it");
                     }
                     requireNoAlias (value, parameter->type);
                     return;
@@ -9777,13 +9980,14 @@ namespace levain
                 }
                 if (root->symbol->maker != nullptr && root->symbol->isMutable)
                 {
-                    fail (value, "a task cannot use the singleton '" + root->symbol->type->name +
-                                     "', which can change");
+                    fail (value, "wrong-task",
+                          "a task cannot use the singleton '" + root->symbol->type->name +
+                              "', which can change");
                 }
                 auto block = m_blockOf.find (root->symbol);
                 if (block != m_blockOf.end () && block->second > m_group->block)
                 {
-                    fail (value,
+                    fail (value, "lives-longer",
                           "the task can run for longer than '" + root->symbol->name +
                               "' exists, so declare it directly in the 'tasks' block, or use "
                               "'copy'");
@@ -9798,17 +10002,19 @@ namespace levain
                 const bool isStop = name == "stop";
                 if (name != "get" && !isStop)
                 {
-                    fail (callee, "a task has no '" + std::string (name) +
-                                      "'; 'get ()' waits for its result, and 'stop ()' asks it to "
-                                      "stop");
+                    fail (callee, "wrong-task",
+                          "a task has no '" + std::string (name) +
+                              "'; 'get ()' waits for its result, and 'stop ()' asks it to "
+                              "stop");
                 }
                 if (callee->next != nullptr)
                 {
-                    fail (callee->next, "'" + std::string (name) + "' takes no arguments");
+                    fail (callee->next, "wrong-arguments",
+                          "'" + std::string (name) + "' takes no arguments");
                 }
                 if (m_quantifiers > 0 || m_inInvariant)
                 {
-                    fail (node,
+                    fail (node, "wrong-task",
                           "a condition of 'forall', 'exists' or 'invariant' can run many times "
                           "or never, and each task has one 'get ()'; give the result a name "
                           "first");
@@ -9824,9 +10030,10 @@ namespace levain
                 const Started& started = m_started.at (task);
                 if (started.canChange && m_catching > started.group.scopes)
                 {
-                    fail (node, "this block catches errors, and '" + task->name +
-                                    "' can change something from outside: an error could stop it "
-                                    "halfway");
+                    fail (node, "catches-errors",
+                          "this block catches errors, and '" + task->name +
+                              "' can change something from outside: an error could stop it "
+                              "halfway");
                 }
                 node->kind = NodeKind::Get;
                 node->symbol = task;
@@ -9954,9 +10161,10 @@ namespace levain
                         if (isVersion (lock.taken->lastChild) &&
                             hasName (when->firstChild, lock.name))
                         {
-                            fail (lock.place, "who only reads a 'PublishedContext' never waits, so "
-                                              "there is no 'when'; leave out 'const' to wait for a "
-                                              "change");
+                            fail (lock.place, "unneeded-const",
+                                  "who only reads a 'PublishedContext' never waits, so "
+                                  "there is no 'when'; leave out 'const' to wait for a "
+                                  "change");
                         }
                     }
                     waiting = makeNode (when, NodeKind::Block, "{",
@@ -10048,15 +10256,17 @@ namespace levain
                 m_known.insert (shared);
                 if (!isSharedType (type))
                 {
-                    fail (shared, "only a 'SharedContext' or a context such as 'ReadWriteContext' "
-                                  "can be locked, "
-                                  "and this is " +
-                                      type->name);
+                    fail (shared, "wrong-lock",
+                          "only a 'SharedContext' or a context such as 'ReadWriteContext' "
+                          "can be locked, "
+                          "and this is " +
+                              type->name);
                 }
                 if (getRoot (shared) == nullptr)
                 {
-                    fail (shared, "nobody else has this object, so there is nothing to lock; give "
-                                  "it a name first");
+                    fail (shared, "wrong-lock",
+                          "nobody else has this object, so there is nothing to lock; give "
+                          "it a name first");
                 }
                 bool isTaken = find (text) != nullptr;
                 for (const Lock& other : others)
@@ -10064,13 +10274,14 @@ namespace levain
                     isTaken = isTaken || other.name == text;
                     if (isSameObject (other.taken->lastChild->firstChild, shared))
                     {
-                        fail (shared, "this is the same object as '" + other.name +
-                                          "', and each object is locked once");
+                        fail (shared, "wrong-lock",
+                              "this is the same object as '" + other.name +
+                                  "', and each object is locked once");
                     }
                 }
                 if (isTaken)
                 {
-                    fail (name,
+                    fail (name, "name-taken",
                           "there is already something named '" + text + "'; choose another name");
                 }
                 const Type* context = type->symbol->fields.front ()->type;
@@ -10078,8 +10289,9 @@ namespace levain
                 const Type* declared = resolveType (written);
                 if (declared != context && declared != content)
                 {
-                    fail (written, "expected " + content->name + " or " + context->name +
-                                       ", but this is " + declared->name);
+                    fail (written, "wrong-type",
+                          "expected " + content->name + " or " + context->name + ", but this is " +
+                              declared->name);
                 }
                 const bool isWhole = declared == context;
                 const std::string_view kept =
@@ -10104,9 +10316,10 @@ namespace levain
                         return;
                     }
                 }
-                fail (condition, "this does not look at '" + locks.front ().name +
-                                     (locks.size () == 1 ? "'" : "' or another locked object") +
-                                     ", so nobody can change what it waits for");
+                fail (condition, "wrong-lock",
+                      "this does not look at '" + locks.front ().name +
+                          (locks.size () == 1 ? "'" : "' or another locked object") +
+                          ", so nobody can change what it waits for");
             }
 
             /** The name of what is in a context that a 'synchronized' block has taken. */
@@ -10203,9 +10416,10 @@ namespace levain
                 }
                 if (m_firstPart != 0 && symbol->maker != nullptr)
                 {
-                    fail (place, "a 'transaction' only reads what is outside, so it cannot change "
-                                 "the singleton '" +
-                                     symbol->type->name + "'");
+                    fail (place, "wrong-transaction",
+                          "a 'transaction' only reads what is outside, so it cannot change "
+                          "the singleton '" +
+                              symbol->type->name + "'");
                 }
                 if (symbol->maker != nullptr)
                 {
@@ -10214,9 +10428,10 @@ namespace levain
                 std::string what = symbol->name == "this" ? "the object" : "'" + symbol->name + "'";
                 if (m_parallel.scope != 0 && !isDeclaredSince (m_parallel.scope, symbol))
                 {
-                    fail (place, "the rounds of a '@parallel' loop run at the same time, so they "
-                                 "cannot change " +
-                                     what + " from outside");
+                    fail (place, "parallel-loop",
+                          "the rounds of a '@parallel' loop run at the same time, so they "
+                          "cannot change " +
+                              what + " from outside");
                 }
                 if (m_catching == 0 || isDeclaredSince (m_catching, symbol))
                 {
@@ -10224,18 +10439,20 @@ namespace levain
                 }
                 if (m_firstPart == m_catching)
                 {
-                    fail (place,
+                    fail (place, "wrong-transaction",
                           "a 'transaction' only reads what is outside, so it cannot change " +
                               what + "; change a copy, and set variables in 'complete'");
                 }
                 if (m_isLimited)
                 {
-                    fail (place, "this block stops halfway when its time is over, so it cannot "
-                                 "change " +
-                                     what + " from outside; use 'return' to get a result out");
+                    fail (place, "catches-errors",
+                          "this block stops halfway when its time is over, so it cannot "
+                          "change " +
+                              what + " from outside; use 'return' to get a result out");
                 }
-                fail (place, "this block catches errors, so it cannot change " + what +
-                                 " from outside: an error could stop it halfway");
+                fail (place, "catches-errors",
+                      "this block catches errors, so it cannot change " + what +
+                          " from outside: an error could stop it halfway");
             }
 
             bool
@@ -10285,15 +10502,17 @@ namespace levain
                             const auto& [value, symbol] = m_returned[i];
                             if (holdsContext (value->type) && uses (cleanup, symbol))
                             {
-                                report (value, "the 'finally' block uses '" + symbol->name +
-                                                   "' after it is handed over");
+                                report (value, "handed-over",
+                                        "the 'finally' block uses '" + symbol->name +
+                                            "' after it is handed over");
                             }
                             else if (changes (cleanup, symbol))
                             {
-                                report (value, "the 'finally' block changes '" + symbol->name +
-                                                   (isReleasable (value->type)
-                                                        ? "' after it is handed over"
-                                                        : "' after it is returned; use 'copy'"));
+                                report (value, "missing-copy",
+                                        "the 'finally' block changes '" + symbol->name +
+                                            (isReleasable (value->type)
+                                                 ? "' after it is handed over"
+                                                 : "' after it is returned; use 'copy'"));
                             }
                         }
                         continue;
@@ -10307,7 +10526,7 @@ namespace levain
                     {
                         if (isA (exception->symbol, other))
                         {
-                            fail (exception,
+                            fail (exception, "never-thrown",
                                   "'" + exception->symbol->name + "' is already caught above" +
                                       (exception->symbol == other
                                            ? ""
@@ -10414,10 +10633,11 @@ namespace levain
             {
                 if (home != nullptr && !isContextType (home->type) && holdsPointers (type))
                 {
-                    fail (place, "'" + home->symbol->name +
-                                     "' does not tell in which context this is, so nothing with a "
-                                     "text or an array can be put into it; do that in a function "
-                                     "of the object");
+                    fail (place, "wrong-context",
+                          "'" + home->symbol->name +
+                              "' does not tell in which context this is, so nothing with a "
+                              "text or an array can be put into it; do that in a function "
+                              "of the object");
                 }
             }
 
@@ -10983,7 +11203,7 @@ namespace levain
                 }
                 for (const Symbol* symbol : findMutableSlices (value))
                 {
-                    fail (value,
+                    fail (value, "missing-copy",
                           "'" + symbol->name +
                               (symbol->isOwner && !symbol->isMutable
                                    ? "' changes when it is released, so another name for its "
@@ -11029,9 +11249,10 @@ namespace levain
                     {
                         if (!node->symbol->isMutable)
                         {
-                            fail (place, "'" + node->symbol->name +
-                                             "' hands this out as 'const', "
-                                             "so it cannot change");
+                            fail (place, "cannot-change",
+                                  "'" + node->symbol->name +
+                                      "' hands this out as 'const', "
+                                      "so it cannot change");
                         }
                         node = node->firstChild->next;
                         continue;
@@ -11040,11 +11261,12 @@ namespace levain
                     {
                         if (node->firstChild->type->is (TypeKind::Str))
                         {
-                            fail (place, "a text cannot change");
+                            fail (place, "cannot-change", "a text cannot change");
                         }
                         if (isSliceCall (node->firstChild))
                         {
-                            fail (place, "a part made with 'slice' is only for reading");
+                            fail (place, "cannot-change",
+                                  "a part made with 'slice' is only for reading");
                         }
                         // the elements of a T[SIZE] are where it is itself
                         if (!isPath (node->firstChild) && !isFixed (node->firstChild->type))
@@ -11055,7 +11277,7 @@ namespace levain
                     }
                     else if (!node->firstChild->type->is (TypeKind::Class))
                     {
-                        fail (place, "this cannot change");
+                        fail (place, "cannot-change", "this cannot change");
                     }
                     else
                     {
@@ -11063,7 +11285,7 @@ namespace levain
                             node->firstChild->type->symbol->findField (node->lexeme.text);
                         if (!field->isMutable)
                         {
-                            fail (place,
+                            fail (place, "cannot-change",
                                   "'" + field->name + "' cannot change, since it is 'const'");
                         }
                         path.push_back (field);
@@ -11072,20 +11294,21 @@ namespace levain
                 }
                 if (node->kind != NodeKind::Name || node->symbol->kind != SymbolKind::Variable)
                 {
-                    fail (place, "this cannot change");
+                    fail (place, "cannot-change", "this cannot change");
                 }
                 if (node->symbol->isCaptured)
                 {
-                    fail (place,
+                    fail (place, "wrong-lambda",
                           "a lambda can use '" + node->symbol->name + "', but not change it");
                 }
                 if (!node->symbol->isMutable)
                 {
-                    fail (place, node->symbol->name == "this"
-                                     ? "'" + m_function->name + "' cannot change its object, since "
-                                                                "it has 'const' after the ')'"
-                                     : "'" + node->symbol->name +
-                                           "' cannot change, since it is 'const'");
+                    fail (place, "cannot-change",
+                          node->symbol->name == "this"
+                              ? "'" + m_function->name +
+                                    "' cannot change its object, since "
+                                    "it has 'const' after the ')'"
+                              : "'" + node->symbol->name + "' cannot change, since it is 'const'");
                 }
                 requireOwnChange (place);
                 // what only tests change is still 'const' in the program
@@ -11114,8 +11337,8 @@ namespace levain
                     if (!isOther &&
                         (loop.values == node->symbol || isIn (loop.changes, node->symbol)))
                     {
-                        fail (place, "'" + node->symbol->name +
-                                         "' cannot change in a loop over it");
+                        fail (place, "wrong-loop",
+                              "'" + node->symbol->name + "' cannot change in a loop over it");
                     }
                 }
                 // an object that others inherit from never shares its arrays
@@ -11228,9 +11451,9 @@ namespace levain
                 }
                 if (actual->is (TypeKind::Optional) && actual->element == type)
                 {
-                    message += "; check that it is not null first";
+                    fail (node, "may-be-null", message + "; check that it is not null first");
                 }
-                fail (node, message);
+                fail (node, "wrong-type", message);
             }
 
             std::set<const Node*> m_known; // expressions that move after they got their types
@@ -11338,17 +11561,19 @@ namespace levain
                     case NodeKind::Stop:
                         return node->type;
                     case NodeKind::TypeName:
-                        fail (node, "'" + describeType (node, findType (node)) +
-                                        "' is a type, and not a value");
+                        fail (node, "not-a-value",
+                              "'" + describeType (node, findType (node)) +
+                                  "' is a type, and not a value");
                     case NodeKind::Lambda:
-                        fail (node, "a lambda cannot be stored; it is only an argument for a "
-                                    "parameter that is a function");
+                        fail (node, "not-a-value",
+                              "a lambda cannot be stored; it is only an argument for a "
+                              "parameter that is a function");
                     case NodeKind::Size:
-                        fail (node, "a size can only be the limit of a context");
+                        fail (node, "wrong-context", "a size can only be the limit of a context");
                     case NodeKind::Duration:
-                        fail (node, "a time can only be the limit of a test");
+                        fail (node, "wrong-test", "a time can only be the limit of a test");
                     default:
-                        fail (node, "this is not a value");
+                        fail (node, "not-a-value", "this is not a value");
                 }
             }
 
@@ -11392,8 +11617,9 @@ namespace levain
                 }
                 if (*getCharacter (node->lexeme.text) >= 0x80)
                 {
-                    fail (node, std::string (node->lexeme.text) +
-                                    " has several bytes in UTF-8, so it does not fit into uint8");
+                    fail (node, "number-too-large",
+                          std::string (node->lexeme.text) +
+                              " has several bytes in UTF-8, so it does not fit into uint8");
                 }
                 return hint;
             }
@@ -11414,7 +11640,7 @@ namespace levain
                 {
                     if (digits.compare (0, 2, "0x") == 0)
                     {
-                        fail (node, "a hexadecimal number is an integer");
+                        fail (node, "wrong-type", "a hexadecimal number is an integer");
                     }
                     const Type* type = hint != nullptr && hint->is (TypeKind::Float) ? hint : m_f64;
                     bool fits = type->bits == 16 ? roundNumber (digits, type).has_value ()
@@ -11423,8 +11649,9 @@ namespace levain
                                     : std::isfinite (std::strtod (digits.c_str (), nullptr));
                     if (!fits)
                     {
-                        fail (node, (isNegative ? "-" : "") + std::string (node->lexeme.text) +
-                                        " does not fit into " + type->name);
+                        fail (node, "number-too-large",
+                              (isNegative ? "-" : "") + std::string (node->lexeme.text) +
+                                  " does not fit into " + type->name);
                     }
                     return type;
                 }
@@ -11446,9 +11673,9 @@ namespace levain
                 }
                 if (result.ec != std::errc () || result.ptr != end || value > max)
                 {
-                    fail (node, std::string (isNegative ? "-" : "") +
-                                    std::string (node->lexeme.text) + " does not fit into " +
-                                    type->name);
+                    fail (node, "number-too-large",
+                          std::string (isNegative ? "-" : "") + std::string (node->lexeme.text) +
+                              " does not fit into " + type->name);
                 }
                 return type;
             }
@@ -11480,17 +11707,20 @@ namespace levain
                         : name == "this"
                             ? "; a 'static' function has no object"
                             : "";
-                    fail (node, "there is nothing named '" + std::string (name) + "'" + hint);
+                    fail (node, "unknown-name",
+                          "there is nothing named '" + std::string (name) + "'" + hint);
                 }
                 if (isFunction (symbol))
                 {
-                    fail (node, "'" + symbol->name +
-                                    "' is a function, so it can only be called or handed on");
+                    fail (node, "not-a-value",
+                          "'" + symbol->name +
+                              "' is a function, so it can only be called or handed on");
                 }
                 node->symbol = symbol;
                 if (m_gone.count (symbol) != 0)
                 {
-                    fail (node, "'" + symbol->name + "' is handed over above, so it is gone");
+                    fail (node, "handed-over",
+                          "'" + symbol->name + "' is handed over above, so it is gone");
                 }
                 if (symbol->kind == SymbolKind::Constant)
                 {
@@ -11502,8 +11732,9 @@ namespace levain
                 }
                 if (symbol->type->is (TypeKind::Task))
                 {
-                    fail (node, "a task stays in its block, and '" + symbol->name +
-                                    ".get ()' is all that can be done with it");
+                    fail (node, "wrong-task",
+                          "a task stays in its block, and '" + symbol->name +
+                              ".get ()' is all that can be done with it");
                 }
                 if (isLater (symbol) && !symbol->node->isAdded)
                 {
@@ -11525,13 +11756,14 @@ namespace levain
                     hint != nullptr && hint->is (TypeKind::Slice) ? hint->element : nullptr;
                 if (node->firstChild == nullptr && element == nullptr)
                 {
-                    fail (node, "the type is not clear; write it, as in 'int64[] values = []'");
+                    fail (node, "wrong-type",
+                          "the type is not clear; write it, as in 'int64[] values = []'");
                 }
                 for (Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
                     if (child->kind == NodeKind::Argument)
                     {
-                        fail (child, "the elements of an array have no names");
+                        fail (child, "wrong-type", "the elements of an array have no names");
                     }
                     if (element == nullptr)
                     {
@@ -11552,10 +11784,11 @@ namespace levain
                     std::int64_t count = std::int64_t (countChildren (node));
                     if (count != hint->length)
                     {
-                        fail (node, hint->name + " has " + std::to_string (hint->length) +
-                                        " elements, and these are " + std::to_string (count) +
-                                        "; 'array (" + std::to_string (hint->length) +
-                                        ", value)' makes all the same");
+                        fail (node, "wrong-type",
+                              hint->name + " has " + std::to_string (hint->length) +
+                                  " elements, and these are " + std::to_string (count) +
+                                  "; 'array (" + std::to_string (hint->length) +
+                                  ", value)' makes all the same");
                     }
                     return hint;
                 }
@@ -11568,7 +11801,8 @@ namespace levain
             {
                 if (type == m_nothing || type == m_none || type->is (TypeKind::Range))
                 {
-                    fail (node, "this cannot be an element, since it is " + type->name);
+                    fail (node, "wrong-type",
+                          "this cannot be an element, since it is " + type->name);
                 }
             }
 
@@ -11588,24 +11822,26 @@ namespace levain
                 }
                 if (type->is (TypeKind::Optional))
                 {
-                    fail (object, "this may be null; check that it is not before using '." +
-                                      name + "'");
+                    fail (object, "may-be-null",
+                          "this may be null; check that it is not before using '." + name + "'");
                 }
                 if (type->is (TypeKind::Class))
                 {
                     Symbol* field = type->symbol->findField (name);
                     if (field == nullptr)
                     {
-                        fail (node, "'" + type->name + "' has no field named '" + name + "'" +
-                                        (type->symbol->members.count (name) != 0
-                                             ? "; a function is called with '()'"
-                                             : ""));
+                        fail (node, "unknown-name",
+                              "'" + type->name + "' has no field named '" + name + "'" +
+                                  (type->symbol->members.count (name) != 0
+                                       ? "; a function is called with '()'"
+                                       : ""));
                     }
                     if (field->isReference && getRoot (object) == nullptr)
                     {
-                        fail (object, "this object refers to another one, so give it a name before "
-                                      "using '." +
-                                          name + "'");
+                        fail (object, "lives-longer",
+                              "this object refers to another one, so give it a name before "
+                              "using '." +
+                                  name + "'");
                     }
                     const Symbol* part = findPart (node);
                     if (part != nullptr && m_present.count (const_cast<Symbol*> (part)) != 0)
@@ -11621,7 +11857,7 @@ namespace levain
                 }
                 if (type == m_str && name == "length")
                 {
-                    fail (node, "a text has a length in bytes, '.byteLength'");
+                    fail (node, "wrong-type", "a text has a length in bytes, '.byteLength'");
                 }
                 if (type->is (TypeKind::Slice) && !isFixed (type) &&
                     name == (type->isCapped ? "maxLength" : "capacity"))
@@ -11633,7 +11869,7 @@ namespace levain
                 {
                     return m_i64;
                 }
-                fail (node, type->name + " has no '" + name + "'");
+                fail (node, "unknown-name", type->name + " has no '" + name + "'");
             }
 
             /** A constant of a class, as in Account.MAX_BALANCE. It is a plain name afterwards. */
@@ -11645,8 +11881,9 @@ namespace levain
                 const Symbol* owner = getClass (type);
                 if (owner == nullptr)
                 {
-                    fail (object, "there is no class named '" + className + "'" +
-                                      proposeImport (object, className));
+                    fail (object, "unknown-name",
+                          "there is no class named '" + className + "'" +
+                              proposeImport (object, className));
                 }
                 auto member = owner->members.find (name);
                 if (member == owner->members.end () ||
@@ -11654,8 +11891,9 @@ namespace levain
                      member->second->kind != SymbolKind::EnumValue))
                 {
                     bool isEnum = owner->kind == SymbolKind::Enum;
-                    fail (node, "'" + className + "' has no " + (isEnum ? "value" : "constant") +
-                                    " named '" + name + "'");
+                    fail (node, "unknown-name",
+                          "'" + className + "' has no " + (isEnum ? "value" : "constant") +
+                              " named '" + name + "'");
                 }
                 requireKnownConstant (node, member->second);
                 becomeName (node, member->second);
@@ -11682,7 +11920,8 @@ namespace levain
                 }
                 if (!type->is (TypeKind::Slice))
                 {
-                    fail (node, "only an array has elements, and this is " + type->name);
+                    fail (node, "wrong-type",
+                          "only an array has elements, and this is " + type->name);
                 }
                 expect (node->lastChild, m_i64);
                 return type->element;
@@ -11702,7 +11941,8 @@ namespace levain
                     const Type* type = infer (operand, hint);
                     if (!type->is (TypeKind::Int))
                     {
-                        fail (node, "'~' needs an integer, and this is " + type->name);
+                        fail (node, "wrong-type",
+                              "'~' needs an integer, and this is " + type->name);
                     }
                     return type;
                 }
@@ -11714,7 +11954,8 @@ namespace levain
                 const Type* type = infer (operand, hint);
                 if (!type->is (TypeKind::Float) && !(type->is (TypeKind::Int) && type->isSigned))
                 {
-                    fail (node, "'-' needs a signed number, and this is " + type->name);
+                    fail (node, "wrong-type",
+                          "'-' needs a signed number, and this is " + type->name);
                 }
                 return type;
             }
@@ -11772,8 +12013,9 @@ namespace levain
                 m_present = present;
                 if (!isPlain (type) || type == m_none || type == m_nothing)
                 {
-                    fail (node, "'?:' is for numbers, bool, enums and text, and this is " +
-                                    type->name + "; use 'if'");
+                    fail (node, "wrong-type",
+                          "'?:' is for numbers, bool, enums and text, and this is " + type->name +
+                              "; use 'if'");
                 }
                 return type;
             }
@@ -11790,7 +12032,7 @@ namespace levain
                     {
                         message += "; convert one, as in '" + left->name + " (...)'";
                     }
-                    fail (place, message);
+                    fail (place, "wrong-type", message);
                 }
             }
 
@@ -11822,29 +12064,31 @@ namespace levain
                 }
                 if (isBits && type == m_bool && !isShift (op))
                 {
-                    fail (node, "'" + std::string (op) + "' works on bits; write '" +
-                                    (op == "&"   ? "and"
-                                     : op == "|" ? "or"
-                                                 : "!=") +
-                                    "'");
+                    fail (node, "wrong-word",
+                          "'" + std::string (op) + "' works on bits; write '" +
+                              (op == "&"   ? "and"
+                               : op == "|" ? "or"
+                                           : "!=") +
+                              "'");
                 }
                 if (isBits && !type->is (TypeKind::Int))
                 {
-                    fail (node,
+                    fail (node, "wrong-type",
                           "'" + std::string (op) + "' needs integers, and this is " + type->name);
                 }
                 if (type == m_str && op == "+")
                 {
-                    fail (node, "write 'String.concat (a, b)', since it allocates memory");
+                    fail (node, "wrong-word",
+                          "write 'String.concat (a, b)', since it allocates memory");
                 }
                 if (!type->is (TypeKind::Int) && !type->is (TypeKind::Float))
                 {
-                    fail (node, "'" + std::string (op) + "' needs numbers, and these are " +
-                                    type->name);
+                    fail (node, "wrong-type",
+                          "'" + std::string (op) + "' needs numbers, and these are " + type->name);
                 }
                 if (op == "%" && !type->is (TypeKind::Int))
                 {
-                    fail (node, "'%' needs integers");
+                    fail (node, "wrong-type", "'%' needs integers");
                 }
                 return type;
             }
@@ -11855,8 +12099,9 @@ namespace levain
                 const Type* type = infer (count, nullptr);
                 if (!type->is (TypeKind::Int))
                 {
-                    fail (count, "this is how many bits to shift, so it is an integer and not " +
-                                     type->name);
+                    fail (count, "wrong-type",
+                          "this is how many bits to shift, so it is an integer and not " +
+                              type->name);
                 }
             }
 
@@ -11871,11 +12116,13 @@ namespace levain
                 {
                     if (isOrder && type == m_char)
                     {
-                        fail (place, "'" + std::string (op) +
-                                         "' is only for numbers; 'uint32 (...)' is the number of a "
-                                         "character");
+                        fail (place, "wrong-type",
+                              "'" + std::string (op) +
+                                  "' is only for numbers; 'uint32 (...)' is the number of a "
+                                  "character");
                     }
-                    fail (place, "'" + std::string (op) + "' does not work for " + type->name);
+                    fail (place, "wrong-type",
+                          "'" + std::string (op) + "' does not work for " + type->name);
                 }
             }
 
@@ -11894,11 +12141,11 @@ namespace levain
                     none->type = m_none;
                     if (!type->is (TypeKind::Optional))
                     {
-                        fail (value, "this is " + type->name + " and never null");
+                        fail (value, "wrong-type", "this is " + type->name + " and never null");
                     }
                     if (op != "==" && op != "!=")
                     {
-                        fail (node, "null can only be compared with '==' and '!='");
+                        fail (node, "wrong-type", "null can only be compared with '==' and '!='");
                     }
                     return m_bool;
                 }
@@ -11918,7 +12165,8 @@ namespace levain
                     const Type* counted = resolveType (node->declaredType);
                     if (!counted->is (TypeKind::Int))
                     {
-                        fail (node->declaredType, "this counts integers, and not " + counted->name);
+                        fail (node->declaredType, "wrong-loop",
+                              "this counts integers, and not " + counted->name);
                     }
                     expect (values->firstChild, counted);
                     expect (values->lastChild, counted);
@@ -11930,7 +12178,7 @@ namespace levain
                     type = infer (values, nullptr);
                     if (!type->is (TypeKind::Slice))
                     {
-                        fail (values, "this needs an array, and is " + type->name);
+                        fail (values, "wrong-type", "this needs an array, and is " + type->name);
                     }
                     requireElementType (node, type->element);
                 }
@@ -12013,7 +12261,8 @@ namespace levain
                                     : "this") +
                                "." + name + " (...)'";
                     }
-                    fail (callee, "there is no function named '" + name + "'" + hint);
+                    fail (callee, "unknown-name",
+                          "there is no function named '" + name + "'" + hint);
                 }
                 setCallee (node, m_builtins[name]);
                 requireNoMarks (node);
@@ -12049,60 +12298,67 @@ namespace levain
                     if (!basic->is (TypeKind::Int) && !basic->is (TypeKind::Float) &&
                         basic != m_char)
                     {
-                        fail (callee, "nothing converts to " + name);
+                        fail (callee, "wrong-type", "nothing converts to " + name);
                     }
                     setCallee (node, m_builtins["convert"]);
                     return inferConversion (node, basic);
                 }
                 if (found == nullptr)
                 {
-                    fail (callee,
+                    fail (callee, "unknown-name",
                           "there is no class named '" + name + "'" + proposeImport (callee, name));
                 }
                 if (found->kind == SymbolKind::Enum)
                 {
-                    fail (callee, "an enum has only the values that are listed" +
-                                      std::string (found->type->element != nullptr
-                                                       ? "; use '" + name + ".fromNumber (...)'"
-                                                       : ""));
+                    fail (callee, "cannot-make",
+                          "an enum has only the values that are listed" +
+                              std::string (found->type->element != nullptr
+                                               ? "; use '" + name + ".fromNumber (...)'"
+                                               : ""));
                 }
                 if (found->isInterface)
                 {
-                    fail (callee, "'" + found->name +
-                                      "' is an interface; make an object of a class "
-                                      "that has it");
+                    fail (callee, "cannot-make",
+                          "'" + found->name +
+                              "' is an interface; make an object of a class "
+                              "that has it");
                 }
                 if (const Symbol* missing = findMissing (found))
                 {
-                    fail (callee, "nobody can make a '" + found->name + "', since '" +
-                                      missing->name +
-                                      "' has no body; make one of a class that "
-                                      "inherits from it");
+                    fail (callee, "cannot-make",
+                          "nobody can make a '" + found->name + "', since '" + missing->name +
+                              "' has no body; make one of a class that "
+                              "inherits from it");
                 }
                 if (isTaskName (callee))
                 {
-                    fail (callee, "only 'start' makes a task, as in 'start Main.sum (values)'");
+                    fail (callee, "wrong-task",
+                          "only 'start' makes a task, as in 'start Main.sum (values)'");
                 }
                 if (isTransactionType (found->type))
                 {
-                    fail (callee, "only a 'transaction' block makes a 'Transaction', as in "
-                                  "'transaction (loading)'");
+                    fail (callee, "wrong-transaction",
+                          "only a 'transaction' block makes a 'Transaction', as in "
+                          "'transaction (loading)'");
                 }
                 if (isAnyException (found))
                 {
-                    fail (callee, "nobody can make an 'Exception' itself, since it would not say "
-                                  "what happened; make one of a class that inherits from it");
+                    fail (callee, "cannot-make",
+                          "nobody can make an 'Exception' itself, since it would not say "
+                          "what happened; make one of a class that inherits from it");
                 }
                 if (found->isError)
                 {
-                    fail (callee, "only a check that fails makes an error, such as 'check (...)'");
+                    fail (callee, "cannot-make",
+                          "only a check that fails makes an error, such as 'check (...)'");
                 }
                 if (found->isSingleton && node != m_instance)
                 {
-                    fail (callee, "'" + found->name +
-                                      "' is a singleton, so only the 'return' of its 'getInstance' "
-                                      "makes one; use '" +
-                                      found->name + ".getInstance ()'");
+                    fail (callee, "wrong-singleton",
+                          "'" + found->name +
+                              "' is a singleton, so only the 'return' of its 'getInstance' "
+                              "makes one; use '" +
+                              found->name + ".getInstance ()'");
                 }
                 setCallee (node, found);
                 if (isSharedType (found->type))
@@ -12116,9 +12372,9 @@ namespace levain
                                               : nullptr;
                     if (given != nullptr && isContextType (given->type))
                     {
-                        fail (written, "this is a 'Context' already; use '" +
-                                           getSharedName (found->type) + ".from (" + given->name +
-                                           ")' to hand it over");
+                        fail (written, "wrong-context",
+                              "this is a 'Context' already; use '" + getSharedName (found->type) +
+                                  ".from (" + given->name + ")' to hand it over");
                     }
                     Node* made = makeNode (node, NodeKind::Call, "(", {makeType (node, inner)});
                     Node* callee = node->firstChild;
@@ -12164,8 +12420,9 @@ namespace levain
                     if (limit->next != nullptr || limit->kind != NodeKind::Argument ||
                         limit->lexeme.text != "limit" || limit->firstChild->kind != NodeKind::Size)
                     {
-                        fail (limit, "after its content, a context only has a limit, such as "
-                                     "'limit: 64MB'");
+                        fail (limit, "wrong-context",
+                              "after its content, a context only has a limit, such as "
+                              "'limit: 64MB'");
                     }
                     requireLimit (limit);
                     node->limit = limit->firstChild;
@@ -12231,9 +12488,10 @@ namespace levain
                 const Type* content = type->symbol->instance->types.front ();
                 if (isPublishedType (type) && holdsLinks (content))
                 {
-                    fail (node, "a 'PublishedContext' copies what is in it, and cannot have links, "
-                                "as " +
-                                    content->name + " has");
+                    fail (node, "wrong-context",
+                          "a 'PublishedContext' copies what is in it, and cannot have links, "
+                          "as " +
+                              content->name + " has");
                 }
             }
 
@@ -12247,12 +12505,13 @@ namespace levain
                 if (context == nullptr || context->next != nullptr ||
                     context->kind == NodeKind::Argument)
                 {
-                    fail (node, name + " takes one argument, without a name");
+                    fail (node, "wrong-arguments", name + " takes one argument, without a name");
                 }
                 const Type* type = infer (context, nullptr);
                 if (!isContextType (type))
                 {
-                    fail (context, name + " takes a 'Context', and this is " + type->name);
+                    fail (context, "wrong-type",
+                          name + " takes a 'Context', and this is " + type->name);
                 }
                 m_known.insert (context);
                 Symbol* made = instantiate (shared, {type->symbol->fields.front ()->type}, node);
@@ -12280,7 +12539,7 @@ namespace levain
                     const Type* type = inferConversion (node, basic);
                     if (!node->lastChild->type->is (TypeKind::Int))
                     {
-                        fail (node, "'truncate' needs an integer");
+                        fail (node, "wrong-type", "'truncate' needs an integer");
                     }
                     return type;
                 }
@@ -12299,9 +12558,10 @@ namespace levain
                     }
                     if (count != 3)
                     {
-                        fail (node, "'" + owner +
-                                        ".multiplyAdd' takes three arguments, without "
-                                        "names");
+                        fail (node, "wrong-arguments",
+                              "'" + owner +
+                                  ".multiplyAdd' takes three arguments, without "
+                                  "names");
                     }
                     for (Node* child = node->firstChild->next; child != nullptr;
                          child = child->next)
@@ -12320,8 +12580,8 @@ namespace levain
                         left->kind == NodeKind::Argument ||
                         left->next->kind == NodeKind::Argument)
                     {
-                        fail (node, "'" + owner + "." + name +
-                                        "' takes two arguments, without names");
+                        fail (node, "wrong-arguments",
+                              "'" + owner + "." + name + "' takes two arguments, without names");
                     }
                     expect (left, basic);
                     expect (left->next, basic);
@@ -12337,7 +12597,7 @@ namespace levain
                     }
                     else if (callee->next != nullptr)
                     {
-                        fail (node, "'Memory.used' takes no arguments");
+                        fail (node, "wrong-arguments", "'Memory.used' takes no arguments");
                     }
                     setCallee (node, m_builtins["memoryUsed"]);
                     return m_i64;
@@ -12361,7 +12621,7 @@ namespace levain
                 {
                     if (callee->next != nullptr)
                     {
-                        fail (node, "'Task.isStopped' takes no arguments");
+                        fail (node, "wrong-task", "'Task.isStopped' takes no arguments");
                     }
                     setCallee (node, m_builtins[name]);
                     return m_bool;
@@ -12371,7 +12631,7 @@ namespace levain
                     const Type* type = found->type;
                     if (type->element == nullptr)
                     {
-                        fail (callee, "'" + owner + "' has no numbers");
+                        fail (callee, "wrong-type", "'" + owner + "' has no numbers");
                     }
                     setCallee (node, m_builtins[name]);
                     requireNoMarks (node);
@@ -12380,21 +12640,24 @@ namespace levain
                 }
                 if (found == nullptr && basic == nullptr && owner != "Memory")
                 {
-                    fail (callee, "there is no class named '" + owner + "'" +
-                                      proposeImport (callee, owner));
+                    fail (callee, "unknown-name",
+                          "there is no class named '" + owner + "'" +
+                              proposeImport (callee, owner));
                 }
                 Symbol* function = found == nullptr ? nullptr : findFunction (found, name);
                 if (function == nullptr)
                 {
-                    fail (callee, "'" + owner + "' has no function named '" + name + "'");
+                    fail (callee, "unknown-name",
+                          "'" + owner + "' has no function named '" + name + "'");
                 }
                 if (!function->node->isStatic)
                 {
-                    fail (callee, "'" + function->name + "' needs an object in front of the dot");
+                    fail (callee, "wrong-call",
+                          "'" + function->name + "' needs an object in front of the dot");
                 }
                 if (function->isTest)
                 {
-                    fail (callee,
+                    fail (callee, "wrong-test",
                           "'" + function->name + "' is a test, and only 'levain test' calls those");
                 }
                 function = chooseInstance (node, function);
@@ -12461,11 +12724,12 @@ namespace levain
                 Node* value = queue->next;
                 if (value == nullptr || value->next != nullptr || value->kind == NodeKind::Argument)
                 {
-                    fail (node, "'send' takes one message, without a name");
+                    fail (node, "wrong-queue", "'send' takes one message, without a name");
                 }
                 if (value->isMarked)
                 {
-                    fail (value, "'send' does not change this, so leave out '&'");
+                    fail (value, "unneeded-ampersand",
+                          "'send' does not change this, so leave out '&'");
                 }
                 const Type* context = send->parameters.back ()->type;
                 const Symbol* message = getMessage (context);
@@ -12511,7 +12775,8 @@ namespace levain
                 requireNoSlice (object);
                 if (!isFresh (object))
                 {
-                    fail (object, "an object in a context needs elements of its own; use 'copy'");
+                    fail (object, "missing-copy",
+                          "an object in a context needs elements of its own; use 'copy'");
                 }
             }
 
@@ -12526,8 +12791,8 @@ namespace levain
                 }
                 if (type->is (TypeKind::Optional))
                 {
-                    fail (object, "this may be null; check that it is not before using '." + name +
-                                      "'");
+                    fail (object, "may-be-null",
+                          "this may be null; check that it is not before using '." + name + "'");
                 }
                 if (type->is (TypeKind::Slice) && name == "slice")
                 {
@@ -12538,7 +12803,7 @@ namespace levain
                     expect (object->next->next, m_i64);
                     if (getRoot (object) == nullptr)
                     {
-                        fail (object,
+                        fail (object, "lives-longer",
                               "this array is gone after this line, so give it a name before "
                               "using a part of it");
                     }
@@ -12548,21 +12813,23 @@ namespace levain
                 if (type->is (TypeKind::Slice) &&
                     (type->isCapped ? isRoom : name == "setMaxLength"))
                 {
-                    fail (callee, type->isCapped
-                                      ? "all of the room of an " + type->name +
-                                            " is there from the start; use 'setMaxLength'"
-                                      : "only a T[max] has a largest length");
+                    fail (callee, "wrong-type",
+                          type->isCapped ? "all of the room of an " + type->name +
+                                               " is there from the start; use 'setMaxLength'"
+                                         : "only a T[max] has a largest length");
                 }
                 bool isElements = name == "fill" || name == "swap" || name == "reverse";
                 if (isFixed (type) && !isElements && getArrayFunctions ().count (name) != 0)
                 {
-                    fail (callee, "the length of " + type->name + " never changes");
+                    fail (callee, "cannot-change",
+                          "the length of " + type->name + " never changes");
                 }
                 if (type->is (TypeKind::Slice) && isSystemArrayFunction (name))
                 {
                     if (isFixed (type) && name == "removeIf")
                     {
-                        fail (callee, "the length of " + type->name + " never changes");
+                        fail (callee, "cannot-change",
+                              "the length of " + type->name + " never changes");
                     }
                     return inferSystemCall (node, name);
                 }
@@ -12602,18 +12869,21 @@ namespace levain
                 }
                 if (function == nullptr)
                 {
-                    fail (callee, "'" + type->name + "' has no function named '" + name + "'");
+                    fail (callee, "unknown-name",
+                          "'" + type->name + "' has no function named '" + name + "'");
                 }
                 if (function->node->isStatic)
                 {
-                    fail (callee, "'" + function->name + "' is static, so call it with its class");
+                    fail (callee, "wrong-call",
+                          "'" + function->name + "' is static, so call it with its class");
                 }
                 if (function->isStep && node != m_step)
                 {
-                    fail (callee, "'" + function->name +
-                                      "' moves on and hands out a part that can change, so only a "
-                                      "loop calls it, as in 'for (" +
-                                      function->type->name + "& element in elements)'");
+                    fail (callee, "wrong-loop",
+                          "'" + function->name +
+                              "' moves on and hands out a part that can change, so only a "
+                              "loop calls it, as in 'for (" +
+                              function->type->name + "& element in elements)'");
                 }
                 function = chooseInstance (node, function);
                 setCallee (node, function, object);
@@ -12622,7 +12892,8 @@ namespace levain
                 if (isAtomicType (type) && type->symbol->fields.front ()->type == m_bool &&
                     (name == "add" || name == "getAndAdd"))
                 {
-                    fail (callee, "only a number has '" + name + "', and this is for a 'bool'");
+                    fail (callee, "wrong-type",
+                          "only a number has '" + name + "', and this is for a 'bool'");
                 }
                 if (isSend)
                 {
@@ -12707,14 +12978,15 @@ namespace levain
                 if (value == nullptr || value->next != nullptr ||
                     value->kind == NodeKind::Argument)
                 {
-                    fail (node, "'" + node->symbol->name + "' takes one argument, without a name");
+                    fail (node, "wrong-arguments",
+                          "'" + node->symbol->name + "' takes one argument, without a name");
                 }
                 const Type* element = values->type->element;
                 requireComparable (node, element, "==");
                 expect (value, element);
                 if (value->type->is (TypeKind::Optional))
                 {
-                    fail (value, "this may be null; check that it is not first");
+                    fail (value, "may-be-null", "this may be null; check that it is not first");
                 }
                 return node->symbol->name == "contains" ? m_bool : m_program.getOptional (m_i64);
             }
@@ -12725,9 +12997,10 @@ namespace levain
             {
                 if (count != expected)
                 {
-                    fail (call, "'" + name + "' takes " + std::to_string (expected) +
-                                    (expected == 1 ? " argument" : " arguments") + ", not " +
-                                    std::to_string (count));
+                    fail (call, "wrong-arguments",
+                          "'" + name + "' takes " + std::to_string (expected) +
+                              (expected == 1 ? " argument" : " arguments") + ", not " +
+                              std::to_string (count));
                 }
             }
 
@@ -12741,15 +13014,16 @@ namespace levain
                 {
                     if (from->element == nullptr)
                     {
-                        fail (argument, "'" + from->name +
-                                            "' has no numbers; '.index' is the "
-                                            "position of a value");
+                        fail (argument, "wrong-type",
+                              "'" + from->name +
+                                  "' has no numbers; '.index' is the "
+                                  "position of a value");
                     }
                     return type;
                 }
                 if (type == m_char && !from->is (TypeKind::Int))
                 {
-                    fail (argument,
+                    fail (argument, "wrong-type",
                           "only the number of a character converts to char, and this is " +
                               from->name);
                 }
@@ -12759,8 +13033,9 @@ namespace levain
                 }
                 if (!from->is (TypeKind::Int) && !from->is (TypeKind::Float))
                 {
-                    fail (argument, "only a number converts to " + type->name +
-                                        ", and this is " + from->name);
+                    fail (argument, "wrong-type",
+                          "only a number converts to " + type->name + ", and this is " +
+                              from->name);
                 }
                 return type;
             }
@@ -12772,8 +13047,9 @@ namespace levain
                 if (argument == nullptr || argument->next != nullptr ||
                     argument->kind == NodeKind::Argument)
                 {
-                    fail (node, "'" + std::string (node->firstChild->lexeme.text) +
-                                    "' takes one argument, without a name");
+                    fail (node, "wrong-arguments",
+                          "'" + std::string (node->firstChild->lexeme.text) +
+                              "' takes one argument, without a name");
                 }
                 return argument;
             }
@@ -12784,7 +13060,8 @@ namespace levain
             {
                 if (!value->isMarked)
                 {
-                    fail (value, "'" + name + "' can change this, so write '&' in front of it");
+                    fail (value, "missing-ampersand",
+                          "'" + name + "' can change this, so write '&' in front of it");
                 }
             }
 
@@ -12793,7 +13070,8 @@ namespace levain
             {
                 if (value->isMarked)
                 {
-                    fail (value, "'" + name + "' does not change this, so leave out '&'");
+                    fail (value, "unneeded-ampersand",
+                          "'" + name + "' does not change this, so leave out '&'");
                 }
             }
 
@@ -12858,8 +13136,11 @@ namespace levain
                         requireMutable (value, parameter->name == "this" ? node : nullptr);
                         if (!isA (value->type, parameter->type))
                         {
-                            fail (value, "'" + parameter->name + "' can change this, so it has "
-                                         "to be " + parameter->type->name + " exactly");
+                            fail (value, "wrong-type",
+                                  "'" + parameter->name +
+                                      "' can change this, so it has "
+                                      "to be " +
+                                      parameter->type->name + " exactly");
                         }
                         requireMark (value, name);
                     }
@@ -12881,8 +13162,9 @@ namespace levain
                         if (node->symbol->isException && holdsPointers (parameter->type) &&
                             regionOf (value) != STATIC_REGION)
                         {
-                            fail (value, "an exception outlives the memory of its function, so its "
-                                         "text has to be a literal");
+                            fail (value, "lives-longer",
+                                  "an exception outlives the memory of its function, so its "
+                                  "text has to be a literal");
                         }
                     }
                     if (isFunction && holdsReferences (node->symbol->type))
@@ -12910,9 +13192,10 @@ namespace levain
                                 holdsSlices (type);
                 if ((isInOpen || holdsOpen (type)) && !isFresh (value))
                 {
-                    fail (value, isInOpen ? "a '" + symbol->name +
-                                                "' needs arrays and objects of its own; use 'copy'"
-                                          : "this needs an object of its own; use 'copy'");
+                    fail (value, "missing-copy",
+                          isInOpen ? "a '" + symbol->name +
+                                         "' needs arrays and objects of its own; use 'copy'"
+                                   : "this needs an object of its own; use 'copy'");
                 }
             }
 
@@ -12922,9 +13205,10 @@ namespace levain
             {
                 if (function->isReference)
                 {
-                    fail (value, "the result of '" + function->name +
-                                     "' refers to this object, "
-                                     "which is gone after this line; give it a name first");
+                    fail (value, "lives-longer",
+                          "the result of '" + function->name +
+                              "' refers to this object, "
+                              "which is gone after this line; give it a name first");
                 }
                 if (!function->parameters[0]->isMutable)
                 {
@@ -12933,19 +13217,21 @@ namespace levain
                 const Node* object = value;
                 if (object->kind != NodeKind::Call)
                 {
-                    fail (value, "this cannot change");
+                    fail (value, "cannot-change", "this cannot change");
                 }
                 if (function->type == m_nothing)
                 {
-                    fail (value, "'" + function->name +
-                                     "' changes an object that nobody keeps, so "
-                                     "the change is lost; give it a name first");
+                    fail (value, "unused-result",
+                          "'" + function->name +
+                              "' changes an object that nobody keeps, so "
+                              "the change is lost; give it a name first");
                 }
                 if (canChangeOthers (object))
                 {
-                    fail (value, "'" + function->name +
-                                     "' changes this object, which can share its arrays with "
-                                     "others; use 'copy'");
+                    fail (value, "missing-copy",
+                          "'" + function->name +
+                              "' changes this object, which can share its arrays with "
+                              "others; use 'copy'");
                 }
             }
 
@@ -12955,19 +13241,22 @@ namespace levain
             {
                 if (getRoot (value) == nullptr)
                 {
-                    fail (value, "'" + field->name +
-                                     "' refers to this object, which is gone after "
-                                     "this line; give it a name first");
+                    fail (value, "lives-longer",
+                          "'" + field->name +
+                              "' refers to this object, which is gone after "
+                              "this line; give it a name first");
                 }
                 if (isHandedOut (value))
                 {
-                    fail (value, "a part that a function hands out so that it can change is only "
-                                 "used in this statement, so nothing can refer to it");
+                    fail (value, "still-used",
+                          "a part that a function hands out so that it can change is only "
+                          "used in this statement, so nothing can refer to it");
                 }
                 if (value->type != field->type)
                 {
-                    fail (value, "'" + field->name + "' refers to this, so it has to be " +
-                                     field->type->name + " exactly");
+                    fail (value, "wrong-type",
+                          "'" + field->name + "' refers to this, so it has to be " +
+                              field->type->name + " exactly");
                 }
                 if (field->isMutable)
                 {
@@ -12990,8 +13279,9 @@ namespace levain
                 {
                     if (argument->lexeme.text != parameter->name)
                     {
-                        fail (argument, "expected the argument '" + parameter->name + "' of '" +
-                                            function + "' here");
+                        fail (argument, "wrong-arguments",
+                              "expected the argument '" + parameter->name + "' of '" + function +
+                                  "' here");
                     }
                     return;
                 }
@@ -13005,9 +13295,10 @@ namespace levain
                     if (other != parameter && other->type == parameter->type &&
                         !other->isCaptured && other->name != "this")
                     {
-                        fail (argument, "'" + parameter->name + "' and '" + other->name + "' of '" +
-                                            function + "' are both " + parameter->type->name +
-                                            ", so name them: '" + parameter->name + ": ...'");
+                        fail (argument, "wrong-arguments",
+                              "'" + parameter->name + "' and '" + other->name + "' of '" +
+                                  function + "' are both " + parameter->type->name +
+                                  ", so name them: '" + parameter->name + ": ...'");
                     }
                 }
             }
@@ -13061,14 +13352,14 @@ namespace levain
                         {
                             if (parameters[j]->isCaptured)
                             {
-                                fail (values[i], "a lambda of this call uses '" +
-                                                     root->symbol->name + "', so '" +
-                                                     node->symbol->instance->source->name +
-                                                     "' cannot change it");
+                                fail (values[i], "still-used",
+                                      "a lambda of this call uses '" + root->symbol->name +
+                                          "', so '" + node->symbol->instance->source->name +
+                                          "' cannot change it");
                             }
-                            fail (values[j], "'" + root->symbol->name +
-                                                 "' is also changed through '" +
-                                                 parameters[i]->name + "'");
+                            fail (values[j], "still-used",
+                                  "'" + root->symbol->name + "' is also changed through '" +
+                                      parameters[i]->name + "'");
                         }
                     }
                 }
@@ -13077,16 +13368,18 @@ namespace levain
                     if (first->kind == NodeKind::Name && second->kind == NodeKind::Name &&
                         first->symbol == second->symbol)
                     {
-                        fail (second, "what '" + first->symbol->name +
-                                          "' leads to is also in another argument, and '" +
-                                          node->symbol->name + "' changes one of them");
+                        fail (second, "still-used",
+                              "what '" + first->symbol->name +
+                                  "' leads to is also in another argument, and '" +
+                                  node->symbol->name + "' changes one of them");
                     }
                     for (const Node* link : {first, second})
                     {
                         if (hasCall (link))
                         {
-                            fail (link, "the program checks that two links here are not the same; "
-                                        "give this one a name first");
+                            fail (link, "still-used",
+                                  "the program checks that two links here are not the same; "
+                                  "give this one a name first");
                         }
                     }
                 }
@@ -13152,7 +13445,7 @@ namespace levain
                     Node* argument = requireOneArgument (node);
                     if (infer (argument, m_bool) != m_bool)
                     {
-                        fail (argument, "'check' needs a bool");
+                        fail (argument, "wrong-type", "'check' needs a bool");
                     }
                     return m_nothing;
                 }
@@ -13179,21 +13472,22 @@ namespace levain
                     }
                     if (!holdsPointers (type) && !isObject)
                     {
-                        fail (node, type->name + " is always copied, so '" + name +
-                                        "' does nothing");
+                        fail (node, "cannot-copy",
+                              type->name + " is always copied, so '" + name + "' does nothing");
                     }
                     if (isSingletonType (type))
                     {
-                        fail (node,
+                        fail (node, "cannot-copy",
                               "'" + type->name +
                                   "' is a singleton, so there is no second one; copy what you "
                                   "need of it");
                     }
                     if (holdsMutableReferences (type))
                     {
-                        fail (node, "'" + type->name +
-                                        "' can change what it refers to, and only "
-                                        "one object may do that, so it cannot be copied");
+                        fail (node, "cannot-copy",
+                              "'" + type->name +
+                                  "' can change what it refers to, and only "
+                                  "one object may do that, so it cannot be copied");
                     }
                     if (isOnlyLinks (type))
                     {
@@ -13201,7 +13495,7 @@ namespace levain
                     }
                     if (isReleasable (type) && !m_isHandingOver)
                     {
-                        fail (node,
+                        fail (node, "cannot-copy",
                               "'" + type->name +
                                   "' is released by its owner, and each copy would release the "
                                   "same thing");
@@ -13222,7 +13516,7 @@ namespace levain
                     }
                     if (node->isOutward && holdsReferences (type))
                     {
-                        fail (node, describeReferring (type));
+                        fail (node, "cannot-copy", describeReferring (type));
                     }
                     return type;
                 }
@@ -13245,8 +13539,9 @@ namespace levain
                             }
                         }
                     }
-                    fail (node, "'visited' only works in an 'invariant', with the array that its "
-                                "loop goes through");
+                    fail (node, "wrong-contract",
+                          "'visited' only works in an 'invariant', with the array that its "
+                          "loop goes through");
                 }
                 if (name == "array")
                 {
@@ -13256,8 +13551,9 @@ namespace levain
                     {
                         if (hint == nullptr || !hint->isCapped)
                         {
-                            fail (node, "this makes a T[max], so write the type, as in 'int64[max] "
-                                        "values = array (max: 10)'");
+                            fail (node, "wrong-type",
+                                  "this makes a T[max], so write the type, as in 'int64[max] "
+                                  "values = array (max: 10)'");
                         }
                         Node* maximum = count->firstChild;
                         node->firstChild->next = maximum;
@@ -13269,12 +13565,13 @@ namespace levain
                         count->next->next != nullptr || count->kind == NodeKind::Argument ||
                         count->next->kind == NodeKind::Argument)
                     {
-                        fail (node, "write 'array (count, value)' or 'array (max: ...)'");
+                        fail (node, "wrong-type",
+                              "write 'array (count, value)' or 'array (max: ...)'");
                     }
                     expect (count, m_i64);
                     if (hint != nullptr && isFixed (hint) && computeLength (count) != hint->length)
                     {
-                        fail (count,
+                        fail (count, "wrong-type",
                               hint->name + " has " + std::to_string (hint->length) + " elements");
                     }
                     Node* value = count->next;
@@ -13296,7 +13593,7 @@ namespace levain
                     requireCopy (value, false);
                     return hint != nullptr && isFixed (hint) ? hint : m_program.getSlice (element);
                 }
-                fail (node, "'" + name + "' does not work here");
+                fail (node, "number-too-large", "'" + name + "' does not work here");
             }
 
             /** The functions that change an array, with their parameters. */
@@ -13333,7 +13630,7 @@ namespace levain
                 takeArguments (node, parameters);
                 if (isSliceCall (slice))
                 {
-                    fail (slice, "a part made with 'slice' is only for reading");
+                    fail (slice, "cannot-change", "a part made with 'slice' is only for reading");
                 }
                 if (!isPath (slice) && !isFixed (type))
                 {
@@ -13368,7 +13665,8 @@ namespace levain
             {
                 if (holdsOpen (element))
                 {
-                    fail (value, "each element needs an object of its own, so add them one by one");
+                    fail (value, "wrong-type",
+                          "each element needs an object of its own, so add them one by one");
                 }
             }
 
@@ -13395,7 +13693,7 @@ namespace levain
                         const Type* actual = infer (value, plain);
                         if (!actual->is (TypeKind::Slice) || actual->element != element)
                         {
-                            fail (value,
+                            fail (value, "wrong-type",
                                   "expected " + plain->name + ", but this is " + actual->name);
                         }
                     }
@@ -13444,14 +13742,14 @@ namespace levain
                     Node* argument = before->next;
                     if (argument == nullptr)
                     {
-                        fail (node, form);
+                        fail (node, "wrong-arguments", form);
                     }
                     bool hasName = argument->kind == NodeKind::Argument;
                     bool isSame = argument->lexeme.text == parameter &&
                                   (hasName || argument->kind == NodeKind::Name);
                     if (isNamed ? !isSame : hasName)
                     {
-                        fail (argument, form);
+                        fail (argument, "wrong-arguments", form);
                     }
                     if (hasName)
                     {
@@ -13468,7 +13766,7 @@ namespace levain
                 }
                 if (before->next != nullptr)
                 {
-                    fail (before->next, form);
+                    fail (before->next, "wrong-arguments", form);
                 }
             }
 
@@ -13479,16 +13777,17 @@ namespace levain
                 {
                     if (child->kind == NodeKind::Argument)
                     {
-                        fail (child, "the arguments of 'print' have no names");
+                        fail (child, "wrong-arguments", "the arguments of 'print' have no names");
                     }
                     const Type* type = infer (child, nullptr);
                     if (!type->is (TypeKind::Int) && !type->is (TypeKind::Float) &&
                         type != m_bool && type != m_char && type != m_str)
                     {
-                        fail (child, "'print' cannot write " + type->name +
-                                         (type->is (TypeKind::Enum)
-                                              ? "; '.index' is the position of a value"
-                                              : ""));
+                        fail (child, "wrong-type",
+                              "'print' cannot write " + type->name +
+                                  (type->is (TypeKind::Enum)
+                                       ? "; '.index' is the position of a value"
+                                       : ""));
                     }
                 }
                 return m_nothing;
@@ -13499,7 +13798,7 @@ namespace levain
             {
                 if (!m_inEnsures || m_inOld)
                 {
-                    fail (node, "'old' only works in 'ensures'");
+                    fail (node, "wrong-contract", "'old' only works in 'ensures'");
                 }
                 Node* argument = requireOneArgument (node);
                 m_inOld = true;
@@ -13521,18 +13820,21 @@ namespace levain
                 requireBeforeCall (argument);
                 if (isReleasable (type))
                 {
-                    fail (node, "'old' cannot keep an object that is released; use single values");
+                    fail (node, "wrong-release",
+                          "'old' cannot keep an object that is released; use single values");
                 }
                 if (holdsReferences (type))
                 {
-                    fail (node, "'old' cannot keep what an object refers to; use single values");
+                    fail (node, "wrong-contract",
+                          "'old' cannot keep what an object refers to; use single values");
                 }
                 if (holdsSlices (type))
                 {
-                    fail (node, std::string ("'old' cannot keep ") +
-                                    (isOpen (type) ? "an object that others inherit from"
-                                                   : "the elements of an array") +
-                                    "; use single values");
+                    fail (node, "wrong-contract",
+                          std::string ("'old' cannot keep ") +
+                              (isOpen (type) ? "an object that others inherit from"
+                                             : "the elements of an array") +
+                              "; use single values");
                 }
                 return type;
             }
@@ -13543,7 +13845,8 @@ namespace levain
                 if (node->kind == NodeKind::Name && node->symbol != nullptr &&
                     (node->symbol->name == "result" || m_bound.count (node->symbol) != 0))
                 {
-                    fail (node, "'" + node->symbol->name + "' does not exist before the call");
+                    fail (node, "wrong-contract",
+                          "'" + node->symbol->name + "' does not exist before the call");
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {

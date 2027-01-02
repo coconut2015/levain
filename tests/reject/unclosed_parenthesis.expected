@@ -1,1 +1,1 @@
-unclosed_parenthesis.lev:6:5: error: unexpected '}'
+unclosed_parenthesis.lev:6:5: error: unexpected '}' [wrong-syntax]

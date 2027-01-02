@@ -1,6 +1,6 @@
-nested_arrays.lev:6:37: error: int64[3] has 3 elements, and these are 2; 'array (3, value)' makes all the same
-nested_arrays.lev:7:48: error: int64[3] has 3 elements, and these are 2; 'array (3, value)' makes all the same
-nested_arrays.lev:9:34: error: expected int64[3][], but this is int64[][3]
-nested_arrays.lev:11:9: error: changing an element of an array inside an array is not supported yet
-nested_arrays.lev:13:24: error: this copies an array, so write 'copy (...)'
-nested_arrays.lev:18:13: error: 'own' cannot change in a loop over it
+nested_arrays.lev:6:37: error: int64[3] has 3 elements, and these are 2; 'array (3, value)' makes all the same [wrong-type]
+nested_arrays.lev:7:48: error: int64[3] has 3 elements, and these are 2; 'array (3, value)' makes all the same [wrong-type]
+nested_arrays.lev:9:34: error: expected int64[3][], but this is int64[][3] [wrong-type]
+nested_arrays.lev:11:9: error: changing an element of an array inside an array is not supported yet [not-supported]
+nested_arrays.lev:13:24: error: this copies an array, so write 'copy (...)' [missing-copy]
+nested_arrays.lev:18:13: error: 'own' cannot change in a loop over it [wrong-loop]

@@ -1,1 +1,1 @@
-chained_comparison.lev:5:31: error: one comparison compares two values; write 'a < b and b < c'
+chained_comparison.lev:5:31: error: one comparison compares two values; write 'a < b and b < c' [wrong-syntax]

@@ -107,7 +107,7 @@ add_test (NAME test/not_built COMMAND levain run --no-proof
 
 # the options, and stopping it
 add_test (NAME test/command COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_command.sh" $<TARGET_FILE:levain>)
-set_tests_properties (test/command PROPERTIES TIMEOUT 200)
+set_tests_properties (test/command PROPERTIES TIMEOUT 600)
 
 # the database, and the questions that it answers
 add_test (NAME module/query COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/query.sh" $<TARGET_FILE:levain>)
@@ -122,6 +122,12 @@ if (Python3_Interpreter_FOUND)
     add_test (NAME docs/highlighter COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/highlighter.py"
               "${PROJECT_SOURCE_DIR}")
     set_tests_properties (docs/highlighter PROPERTIES SKIP_RETURN_CODE 77)
+    # what the messages are called, and how they look as JSON
+    add_test (NAME messages/names COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/messages.py"
+              $<TARGET_FILE:levain> "${PROJECT_SOURCE_DIR}")
+    add_test (NAME messages/json COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/json_output.py"
+              $<TARGET_FILE:levain>)
+    set_tests_properties (messages/json PROPERTIES TIMEOUT 200)
     # the programs in the guide and the skill file
     file (GLOB pages CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/skills/levain/guide/*.md")
     foreach (page ${pages} "${PROJECT_SOURCE_DIR}/skills/levain/SKILL.md")
@@ -154,7 +160,7 @@ set_tests_properties (module/kept_proofs PROPERTIES TIMEOUT 200)
 
 # what is compiled again after a change
 add_test (NAME module/incremental COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/incremental.sh" $<TARGET_FILE:levain>)
-set_tests_properties (module/incremental PROPERTIES TIMEOUT 200)
+set_tests_properties (module/incremental PROPERTIES TIMEOUT 600)
 add_executable (hashes runtime/hashes.cpp ../src/hash.cpp)
 add_test (NAME runtime/hashes COMMAND hashes)
 

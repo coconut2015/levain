@@ -112,14 +112,15 @@ namespace levain
                         Exceptions exceptions = collectExceptions (getBody (function));
                         if (!exceptions.empty ())
                         {
-                            report (function->node, "a lambda cannot throw, and this one can "
-                                                    "throw " +
-                                                        describe (*exceptions.begin ()));
+                            report (function->node, "wrong-lambda",
+                                    "a lambda cannot throw, and this one can "
+                                    "throw " +
+                                        describe (*exceptions.begin ()));
                             continue;
                         }
                         if (const Node* change = findChange (function->node, isOfSingleton))
                         {
-                            report (change, "a lambda cannot change a singleton");
+                            report (change, "wrong-lambda", "a lambda cannot change a singleton");
                             continue;
                         }
                     }
@@ -142,9 +143,9 @@ namespace levain
             Program& m_program;
 
             void
-            report (const Node* node, const std::string& message)
+            report (const Node* node, const char* name, const std::string& message)
             {
-                m_program.diagnostics.push_back (diagnose (node, message));
+                m_program.diagnostics.push_back (diagnose (node, name, message));
             }
 
             static Node*
@@ -460,10 +461,11 @@ namespace levain
                 const Symbol* called = getCalled (node);
                 if (called != nullptr && called->locks)
                 {
-                    report (node, "'" + called->name +
-                                      "' looks into what tasks share, such as a 'SharedContext' or "
-                                      "an 'Atomic', and others can change that at any time, so no "
-                                      "contract can use it");
+                    report (node, "wrong-contract",
+                            "'" + called->name +
+                                "' looks into what tasks share, such as a 'SharedContext' or "
+                                "an 'Atomic', and others can change that at any time, so no "
+                                "contract can use it");
                     return;
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
@@ -489,14 +491,14 @@ namespace levain
                                    "count on it to do nothing else, and it cannot ";
                 if (doesPrint (function->node))
                 {
-                    report (function->node, what + "print");
+                    report (function->node, "broken-promise", what + "print");
                 }
                 if (function->changesSingletons)
                 {
                     const Node* change = findChange (function->node, isOfSingleton);
                     if (change != nullptr)
                     {
-                        report (change, what + "change a singleton");
+                        report (change, "broken-promise", what + "change a singleton");
                     }
                 }
             }
@@ -718,7 +720,7 @@ namespace levain
                                    "cannot ";
                 if (change != nullptr)
                 {
-                    report (change, what + "change anything itself");
+                    report (change, "broken-promise", what + "change anything itself");
                 }
                 if (!function->exceptions.empty ())
                 {
@@ -726,12 +728,13 @@ namespace levain
                         std::any_of (function->exceptions.begin (), function->exceptions.end (),
                                      [&] (const auto& entry)
                                      { return entry.first.symbol == m_program.anyException; });
-                    report (function->node, what + (isAny ? "throw; write 'never throws'"
-                                                          : "throw; use 'requires'"));
+                    report (function->node, "broken-promise",
+                            what +
+                                (isAny ? "throw; write 'never throws'" : "throw; use 'requires'"));
                 }
                 if (function->prints || doesPrint (function->node))
                 {
-                    report (function->node, what + "print");
+                    report (function->node, "broken-promise", what + "print");
                 }
             }
 
@@ -741,19 +744,21 @@ namespace levain
                 const Symbol* release = getRelease (function);
                 if (release != nullptr && release->singletons.count (function->singleton) != 0)
                 {
-                    report (function->node, "'" + release->name + "' uses '" + function->name +
-                                                "' again, which it releases when the program ends");
+                    report (function->node, "wrong-singleton",
+                            "'" + release->name + "' uses '" + function->name +
+                                "' again, which it releases when the program ends");
                 }
                 else if (function->singletons.count (function->singleton) != 0)
                 {
-                    report (function->node,
+                    report (function->node, "wrong-singleton",
                             "'" + function->name + "' needs its own result while it makes it");
                 }
                 if (function->singleton->isMutable && !function->exceptions.empty ())
                 {
-                    report (function->node, "making this singleton can throw " +
-                                                describe (*function->exceptions.begin ()) +
-                                                ", so it has to be 'const'");
+                    report (function->node, "wrong-singleton",
+                            "making this singleton can throw " +
+                                describe (*function->exceptions.begin ()) +
+                                ", so it has to be 'const'");
                 }
             }
 
@@ -782,8 +787,9 @@ namespace levain
                 const Node* expected = function->expectedException;
                 if (expected != nullptr && !canThrow (function->exceptions, expected->symbol))
                 {
-                    report (expected, "'" + function->name + "' can never throw '" +
-                                          expected->symbol->name + "'");
+                    report (expected, "never-thrown",
+                            "'" + function->name + "' can never throw '" + expected->symbol->name +
+                                "'");
                 }
                 for (const Node* contract : getContracts (function))
                 {
@@ -807,8 +813,9 @@ namespace levain
                         {
                             if (!isAllowed (exception.first, allowed))
                             {
-                                report (node, "'" + function->name + "' can also throw " +
-                                                  describe (exception) + end);
+                                report (node, "not-allowed-exception",
+                                        "'" + function->name + "' can also throw " +
+                                            describe (exception) + end);
                             }
                         }
                     }
@@ -816,8 +823,9 @@ namespace levain
                     {
                         for (const auto& exception : exceptions)
                         {
-                            report (node, "'" + function->name + "' can throw " +
-                                              describe (exception) + end);
+                            report (node, "not-allowed-exception",
+                                    "'" + function->name + "' can throw " + describe (exception) +
+                                        end);
                         }
                     }
                     else if (contract->kind == NodeKind::Never &&
@@ -858,8 +866,9 @@ namespace levain
                     if (exception->symbol != nullptr && !isAnyException (exception->symbol) &&
                         !canThrow (function->exceptions, exception->symbol))
                     {
-                        report (exception, "'" + function->name + "' can never throw '" +
-                                               exception->symbol->name + "'");
+                        report (exception, "never-thrown",
+                                "'" + function->name + "' can never throw '" +
+                                    exception->symbol->name + "'");
                     }
                 }
             }
@@ -916,9 +925,9 @@ namespace levain
                     const std::pair<const Thrown, std::string> exception{{symbol, true, {}}, ""};
                     if (!isAllowed (exception.first, allowed))
                     {
-                        report (function->node, "'" + other->name + "' never throws " +
-                                                    describe (exception) +
-                                                    ", and this replaces it");
+                        report (function->node, "wrong-override",
+                                "'" + other->name + "' never throws " + describe (exception) +
+                                    ", and this replaces it");
                     }
                 }
             }
@@ -945,7 +954,7 @@ namespace levain
                     std::string what = getCalled (found) != nullptr
                                            ? "'" + getCalled (found)->name + "' allocates memory"
                                            : "this allocates memory";
-                    report (found, what + ", which is not allowed here");
+                    report (found, "broken-promise", what + ", which is not allowed here");
                 }
             }
 
@@ -959,29 +968,31 @@ namespace levain
             {
                 if (getChangedArray (node) != nullptr)
                 {
-                    report (node, "a contract cannot change anything");
+                    report (node, "wrong-contract", "a contract cannot change anything");
                     return;
                 }
                 bool isSingleton = node->kind == NodeKind::Name && getCalled (node) != nullptr;
                 if (isSingleton ||
                     (getCalled (node) != nullptr && !node->symbol->singletons.empty ()))
                 {
-                    report (node, isSingleton ? "a contract cannot use a singleton"
-                                              : "a contract cannot call '" + node->symbol->name +
-                                                    "', which uses a singleton");
+                    report (node, "wrong-contract",
+                            isSingleton ? "a contract cannot use a singleton"
+                                        : "a contract cannot call '" + node->symbol->name +
+                                              "', which uses a singleton");
                     return;
                 }
                 if (isCallOf (node, SymbolKind::Function) &&
                     (node->symbol->changesArguments () || node->symbol->handsOut () ||
                      !node->symbol->exceptions.empty ()))
                 {
-                    report (node, "a contract cannot call '" + node->symbol->name +
-                                      "', which can change something or throw");
+                    report (node, "wrong-contract",
+                            "a contract cannot call '" + node->symbol->name +
+                                "', which can change something or throw");
                     return;
                 }
                 if (doesPrint (node))
                 {
-                    report (node, "a contract cannot print");
+                    report (node, "wrong-contract", "a contract cannot print");
                     return;
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
@@ -1104,9 +1115,10 @@ namespace levain
                     {
                         for (const auto& exception : collectExceptions (child))
                         {
-                            report (child, "a 'finally' block cannot let an exception escape, and "
-                                           "this can throw " +
-                                               describe (exception));
+                            report (child, "wrong-jump",
+                                    "a 'finally' block cannot let an exception escape, and "
+                                    "this can throw " +
+                                        describe (exception));
                         }
                         checkBlock (child->firstChild->firstChild);
                         continue;
@@ -1116,11 +1128,12 @@ namespace levain
                         node->instance == nullptr && // it can be there for other types
                         !child->isAdded)
                     {
-                        report (exception, canThrow (all, exception->symbol)
-                                               ? "each exception that '" + exception->symbol->name +
-                                                     "' could get here is already caught above"
-                                               : "nothing in this 'try' block throws '" +
-                                                     exception->symbol->name + "'");
+                        report (exception, "never-thrown",
+                                canThrow (all, exception->symbol)
+                                    ? "each exception that '" + exception->symbol->name +
+                                          "' could get here is already caught above"
+                                    : "nothing in this 'try' block throws '" +
+                                          exception->symbol->name + "'");
                     }
                     Exceptions caught = takeCaught (exceptions, exception->symbol);
                     if (child->symbol != nullptr)
@@ -1180,8 +1193,9 @@ namespace levain
             {
                 if (effects > 1)
                 {
-                    report (node, "more than one call here prints or changes something; give each "
-                                  "its own line");
+                    report (node, "separate-line",
+                            "more than one call here prints or changes something; give each "
+                            "its own line");
                 }
             }
 
@@ -1192,15 +1206,17 @@ namespace levain
                 int effects = 0;
                 if (getChangedArray (node) != nullptr)
                 {
-                    report (node, "'" + node->symbol->name +
-                                      "' changes the array, so give its "
-                                      "result a name on its own line first");
+                    report (node, "separate-line",
+                            "'" + node->symbol->name +
+                                "' changes the array, so give its "
+                                "result a name on its own line first");
                 }
                 if (node->kind == NodeKind::Get && !getThrowing (node)->exceptions.empty ())
                 {
-                    report (node, "'" + node->symbol->name +
-                                      ".get ()' can throw, so give its result a name on its own "
-                                      "line first");
+                    report (node, "separate-line",
+                            "'" + node->symbol->name +
+                                ".get ()' can throw, so give its result a name on its own "
+                                "line first");
                 }
                 if (const Symbol* function = getCalled (node))
                 {
@@ -1211,7 +1227,7 @@ namespace levain
                          (function->changesArguments () || function->changesSingletons));
                     if (!function->exceptions.empty () || changes)
                     {
-                        report (node,
+                        report (node, "separate-line",
                                 "'" + function->name + "' can " +
                                     (function->exceptions.empty ()
                                          ? function->changesArguments () ? "change its arguments"

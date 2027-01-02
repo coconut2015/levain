@@ -1,1 +1,1 @@
-import.lev:1:8: error: a file outside of a module can only import from 'system'
+import.lev:1:8: error: a file outside of a module can only import from 'system' [wrong-import]

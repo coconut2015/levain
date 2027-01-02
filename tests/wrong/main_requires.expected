@@ -1,1 +1,1 @@
-main_requires.lev:10:9: error: nobody in the program calls 'main', so nobody can make sure of this
+main_requires.lev:10:9: error: nobody in the program calls 'main', so nobody can make sure of this [wrong-contract]

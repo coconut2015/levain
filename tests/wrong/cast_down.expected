@@ -1,1 +1,1 @@
-cast_down.lev:33:26: error: expected Square, but this is Shape
+cast_down.lev:33:26: error: expected Square, but this is Shape [wrong-type]

@@ -1,3 +1,3 @@
-src/Main.lev:1:8: error: 'app:MainTest' is below a test directory, so only tests can use it
-src/Main.lev:2:8: error: 'app' does not depend on 'money'; its module.toml says what it depends on
-src/Main.lev:7:6: error: a test of a module is below a test directory, so that it is not a part of the program
+src/Main.lev:1:8: error: 'app:MainTest' is below a test directory, so only tests can use it [wrong-import]
+src/Main.lev:2:8: error: 'app' does not depend on 'money'; its module.toml says what it depends on [wrong-import]
+src/Main.lev:7:6: error: a test of a module is below a test directory, so that it is not a part of the program [wrong-test]

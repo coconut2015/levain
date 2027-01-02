@@ -1,1 +1,1 @@
-virtual_field.lev:25:19: error: only a function can be 'virtual' or 'override'
+virtual_field.lev:25:19: error: only a function can be 'virtual' or 'override' [wrong-syntax]

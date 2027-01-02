@@ -1,6 +1,6 @@
-lambda_uses.lev:43:21: error: 'Main.free<Main.main.lambda6>' does not work: nobody can change this result, so write 'const int64' (lambda_uses.lev:31:30)
-lambda_uses.lev:38:21: error: 'Main.keep<Main.main.lambda1>' does not work: 'change' is a function, so it can only be called or handed on (lambda_uses.lev:6:28)
-lambda_uses.lev:39:21: error: 'Main.hide<Main.main.lambda2>' does not work: there is already something named 'change'; choose another name (lambda_uses.lev:12:21)
-lambda_uses.lev:40:21: error: 'Main.name<Main.main.lambda3>' does not work: the parameters of 'change' have no names (lambda_uses.lev:18:24)
-lambda_uses.lev:41:21: error: 'Main.miss<Main.main.lambda4>' does not work: 'change' takes 1 argument, not 0 (lambda_uses.lev:23:16)
-lambda_uses.lev:42:21: error: 'Main.endless' needs itself with other lambdas, and that never ends
+lambda_uses.lev:43:21: error: 'Main.free<Main.main.lambda6>' does not work: nobody can change this result, so write 'const int64' (lambda_uses.lev:31:30) [missing-const]
+lambda_uses.lev:38:21: error: 'Main.keep<Main.main.lambda1>' does not work: 'change' is a function, so it can only be called or handed on (lambda_uses.lev:6:28) [not-a-value]
+lambda_uses.lev:39:21: error: 'Main.hide<Main.main.lambda2>' does not work: there is already something named 'change'; choose another name (lambda_uses.lev:12:21) [name-taken]
+lambda_uses.lev:40:21: error: 'Main.name<Main.main.lambda3>' does not work: the parameters of 'change' have no names (lambda_uses.lev:18:24) [wrong-template]
+lambda_uses.lev:41:21: error: 'Main.miss<Main.main.lambda4>' does not work: 'change' takes 1 argument, not 0 (lambda_uses.lev:23:16) [wrong-arguments]
+lambda_uses.lev:42:21: error: 'Main.endless' needs itself with other lambdas, and that never ends [wrong-template]

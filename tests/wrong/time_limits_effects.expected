@@ -1,1 +1,1 @@
-time_limits_effects.lev:15:15: error: 'Main.testThrows' can throw 'system:TimeoutException'
+time_limits_effects.lev:15:15: error: 'Main.testThrows' can throw 'system:TimeoutException' [not-allowed-exception]

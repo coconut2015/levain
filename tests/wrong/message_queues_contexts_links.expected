@@ -1,1 +1,1 @@
-message_queues_contexts_links.lev:40:21: error: this hands over 'shop', and 'first' can have links of it until its block ends; put what needs them into a block of its own
+message_queues_contexts_links.lev:40:21: error: this hands over 'shop', and 'first' can have links of it until its block ends; put what needs them into a block of its own [wrong-context]

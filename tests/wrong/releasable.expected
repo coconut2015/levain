@@ -1,20 +1,20 @@
-releasable.lev:18:16: error: this is released by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument
-releasable.lev:29:17: error: 'old' cannot keep an object that is released; use single values
-releasable.lev:88:14: error: nobody would release the object that is here now, so it cannot be replaced
-releasable.lev:95:48: error: give this a name first, so that it is released if something fails
-releasable.lev:101:43: error: 'front' is handed over above, so it is gone
-releasable.lev:107:30: error: this is released by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument
-releasable.lev:121:29: error: this is released by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument
-releasable.lev:122:9: error: nobody would release the object that is here now, so it cannot be replaced
-releasable.lev:123:29: error: 'Door' is released by its owner, and each copy would release the same thing
-releasable.lev:125:21: error: nobody releases this object; give it a name first
-releasable.lev:126:21: error: nobody releases this object; give it a name first
-releasable.lev:127:14: error: the result of this call, of type Door, is not used
-releasable.lev:128:29: error: '?:' is for numbers, bool, enums and text, and this is Door; use 'if'
-releasable.lev:129:15: error: an array or a '?' with objects that are released is not supported yet
-releasable.lev:130:15: error: an array or a '?' with objects that are released is not supported yet
-releasable.lev:140:47: error: 'front' can only be handed over in the block that it is declared in
-releasable.lev:144:37: error: 'front' is handed over above, so it is gone
-releasable.lev:145:9: error: 'back' is handed over above, so it is gone
-releasable.lev:146:34: error: 'front' is handed over above, so it is gone
-releasable.lev:151:34: error: this is released by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument
+releasable.lev:18:16: error: this is released by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument [wrong-release]
+releasable.lev:29:17: error: 'old' cannot keep an object that is released; use single values [wrong-release]
+releasable.lev:88:14: error: nobody would release the object that is here now, so it cannot be replaced [wrong-release]
+releasable.lev:95:48: error: give this a name first, so that it is released if something fails [wrong-release]
+releasable.lev:101:43: error: 'front' is handed over above, so it is gone [handed-over]
+releasable.lev:107:30: error: this is released by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument [wrong-release]
+releasable.lev:121:29: error: this is released by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument [wrong-release]
+releasable.lev:122:9: error: nobody would release the object that is here now, so it cannot be replaced [wrong-release]
+releasable.lev:123:29: error: 'Door' is released by its owner, and each copy would release the same thing [cannot-copy]
+releasable.lev:125:21: error: nobody releases this object; give it a name first [wrong-release]
+releasable.lev:126:21: error: nobody releases this object; give it a name first [wrong-release]
+releasable.lev:127:14: error: the result of this call, of type Door, is not used [unused-result]
+releasable.lev:128:29: error: '?:' is for numbers, bool, enums and text, and this is Door; use 'if' [wrong-type]
+releasable.lev:129:15: error: an array or a '?' with objects that are released is not supported yet [not-supported]
+releasable.lev:130:15: error: an array or a '?' with objects that are released is not supported yet [not-supported]
+releasable.lev:140:47: error: 'front' can only be handed over in the block that it is declared in [handed-over]
+releasable.lev:144:37: error: 'front' is handed over above, so it is gone [handed-over]
+releasable.lev:145:9: error: 'back' is handed over above, so it is gone [handed-over]
+releasable.lev:146:34: error: 'front' is handed over above, so it is gone [handed-over]
+releasable.lev:151:34: error: this is released by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument [wrong-release]

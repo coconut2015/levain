@@ -1,1 +1,1 @@
-template_constant_second.lev:1:14: error: 'T1' is a name for a constant; a type is a letter such as 'T' or a word such as 'Key', and two of them are 'First' and 'Second'
+template_constant_second.lev:1:14: error: 'T1' is a name for a constant; a type is a letter such as 'T' or a word such as 'Key', and two of them are 'First' and 'Second' [wrong-name]

@@ -1,13 +1,13 @@
-tasks_lost.lev:49:49: error: 'Main.fail' can throw, and nobody would get that exception if the block ends without a 'get ()'; call 'task.get ()' on each way through the block
-tasks_lost.lev:57:49: error: 'Main.fail' can throw, and nobody would get that exception if the block ends without a 'get ()'; call 'task.get ()' on each way through the block
-tasks_lost.lev:73:17: error: 'Main.fail' can throw, and nobody would get that exception here; call 'task.get ()' on each way before this
-tasks_lost.lev:89:21: error: 'Main.fail' can throw, and nobody would get that exception here; call 'task.get ()' on each way before this
-tasks_lost.lev:93:21: error: 'Main.fail' can throw, and nobody would get that exception here; call 'task.get ()' on each way before this
-tasks_lost.lev:105:49: error: 'Main.fail' can throw, and nobody would get that exception if the block ends without a 'get ()'; call 'task.get ()' on each way through the block
-tasks_lost.lev:123:49: error: 'Main.fail' can throw, and nobody would get that exception if the block ends without a 'get ()'; call 'task.get ()' on each way through the block
-tasks_lost.lev:153:26: error: 'Main.fail' can throw, and nobody would get that exception if this 'catch' gets something else first; call 'task.get ()' before anything else can fail, or put the whole 'tasks' block into the 'try'
-tasks_lost.lev:172:26: error: 'Main.fail' can throw, and nobody would get that exception if this 'catch' gets something else first; call 'task.get ()' before anything else can fail, or put the whole 'tasks' block into the 'try'
-tasks_lost.lev:184:49: error: 'Main.fail' can throw, and nobody would get that exception if the block ends without a 'get ()'; call 'task.get ()' on each way through the block
-tasks_lost.lev:202:26: error: 'Main.fail' can throw, and nobody would get that exception if this 'catch' gets something else first; call 'task.get ()' before anything else can fail, or put the whole 'tasks' block into the 'try'
-tasks_lost.lev:232:26: error: 'Main.fail' can throw, and nobody would get that exception if this 'catch' gets something else first; call 'task.get ()' before anything else can fail, or put the whole 'tasks' block into the 'try'
-tasks_lost.lev:253:30: error: 'Main.fail' can throw, and nobody would get that exception if this 'catch' gets something else first; call 'task.get ()' before anything else can fail, or put the whole 'tasks' block into the 'try'
+tasks_lost.lev:49:49: error: 'Main.fail' can throw, and nobody would get that exception if the block ends without a 'get ()'; call 'task.get ()' on each way through the block [lost-exception]
+tasks_lost.lev:57:49: error: 'Main.fail' can throw, and nobody would get that exception if the block ends without a 'get ()'; call 'task.get ()' on each way through the block [lost-exception]
+tasks_lost.lev:73:17: error: 'Main.fail' can throw, and nobody would get that exception here; call 'task.get ()' on each way before this [lost-exception]
+tasks_lost.lev:89:21: error: 'Main.fail' can throw, and nobody would get that exception here; call 'task.get ()' on each way before this [lost-exception]
+tasks_lost.lev:93:21: error: 'Main.fail' can throw, and nobody would get that exception here; call 'task.get ()' on each way before this [lost-exception]
+tasks_lost.lev:105:49: error: 'Main.fail' can throw, and nobody would get that exception if the block ends without a 'get ()'; call 'task.get ()' on each way through the block [lost-exception]
+tasks_lost.lev:123:49: error: 'Main.fail' can throw, and nobody would get that exception if the block ends without a 'get ()'; call 'task.get ()' on each way through the block [lost-exception]
+tasks_lost.lev:153:26: error: 'Main.fail' can throw, and nobody would get that exception if this 'catch' gets something else first; call 'task.get ()' before anything else can fail, or put the whole 'tasks' block into the 'try' [lost-exception]
+tasks_lost.lev:172:26: error: 'Main.fail' can throw, and nobody would get that exception if this 'catch' gets something else first; call 'task.get ()' before anything else can fail, or put the whole 'tasks' block into the 'try' [lost-exception]
+tasks_lost.lev:184:49: error: 'Main.fail' can throw, and nobody would get that exception if the block ends without a 'get ()'; call 'task.get ()' on each way through the block [lost-exception]
+tasks_lost.lev:202:26: error: 'Main.fail' can throw, and nobody would get that exception if this 'catch' gets something else first; call 'task.get ()' before anything else can fail, or put the whole 'tasks' block into the 'try' [lost-exception]
+tasks_lost.lev:232:26: error: 'Main.fail' can throw, and nobody would get that exception if this 'catch' gets something else first; call 'task.get ()' before anything else can fail, or put the whole 'tasks' block into the 'try' [lost-exception]
+tasks_lost.lev:253:30: error: 'Main.fail' can throw, and nobody would get that exception if this 'catch' gets something else first; call 'task.get ()' before anything else can fail, or put the whole 'tasks' block into the 'try' [lost-exception]

@@ -1,1 +1,1 @@
-wait_empty.lev:5:9: error: this 'wait' has no 'case'
+wait_empty.lev:5:9: error: this 'wait' has no 'case' [wrong-syntax]

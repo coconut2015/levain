@@ -1,1 +1,1 @@
-override_plain.lev:25:26: error: only a 'virtual' function can be replaced, and 'Shape.getWidth' is none
+override_plain.lev:25:26: error: only a 'virtual' function can be replaced, and 'Shape.getWidth' is none [wrong-override]

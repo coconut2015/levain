@@ -1,1 +1,1 @@
-iterator_import.lev:4:14: error: there is no type named 'Iterator'; this file calls it 'Walk'
+iterator_import.lev:4:14: error: there is no type named 'Iterator'; this file calls it 'Walk' [unknown-name]

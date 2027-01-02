@@ -1,1 +1,1 @@
-interface_errors.lev:9:14: error: 'Careless.read' could stop with an error: line 17, not proved: '/' does not divide by zero or overflow (from 'Readable.read', interface_errors.lev:5:15)
+interface_errors.lev:9:14: error: 'Careless.read' could stop with an error: line 17, not proved: '/' does not divide by zero or overflow (from 'Readable.read', interface_errors.lev:5:15) [broken-promise]

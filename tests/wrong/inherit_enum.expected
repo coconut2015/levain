@@ -1,1 +1,1 @@
-inherit_enum.lev:28:15: error: 'Kind' is an enum, and nothing inherits from one
+inherit_enum.lev:28:15: error: 'Kind' is an enum, and nothing inherits from one [wrong-inheritance]

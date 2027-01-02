@@ -1,2 +1,2 @@
-singleton_circle.lev:7:25: error: 'First.getInstance' needs its own result while it makes it
-singleton_circle.lev:18:26: error: 'Second.getInstance' needs its own result while it makes it
+singleton_circle.lev:7:25: error: 'First.getInstance' needs its own result while it makes it [wrong-singleton]
+singleton_circle.lev:18:26: error: 'Second.getInstance' needs its own result while it makes it [wrong-singleton]

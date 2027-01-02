@@ -24,10 +24,11 @@ namespace levain
     class SyntaxError : public std::runtime_error
     {
     public:
-        SyntaxError (int line, int column, const std::string& message)
+        SyntaxError (int line, int column, const char* name, const std::string& message)
             : std::runtime_error (message)
             , m_line (line)
             , m_column (column)
+            , m_name (name)
         {
         }
 
@@ -43,8 +44,16 @@ namespace levain
             return m_column;
         }
 
+        /** What kind of mistake it is, as in a Diagnostic. */
+        const char*
+        getName () const
+        {
+            return m_name;
+        }
+
     private:
         int m_line;
         int m_column;
+        const char* m_name;
     };
 }

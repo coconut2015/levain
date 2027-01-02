@@ -32,6 +32,7 @@ add_executable (levain
     src/trace.cpp
     src/coverage.cpp
     src/database.cpp
+    src/messages.cpp
     src/effect_checker.cpp
     src/emitter.cpp
     src/facts.cpp
@@ -66,7 +67,7 @@ configure_file (src/system_sources.hpp.in generated/system_sources.hpp @ONLY)
 
 # the pages of 'levain guide', which an agent without a compiler reads as files, in the order of the
 # list on the first one
-foreach (name overview mistakes syntax types contracts exceptions memory generic tasks sharing system modules tests install)
+foreach (name overview mistakes syntax types contracts exceptions memory generic tasks sharing system modules tests messages install)
     file (READ skills/levain/guide/${name}.md page)
     string (APPEND GUIDE_PAGES "        {\"${name}\", R\"levain(${page})levain\"},\n")
     set_property (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS

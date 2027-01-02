@@ -1,4 +1,4 @@
-template_const.lev:26:7: error: nothing changes 'same', so it has to be 'const'
-template_const.lev:49:25: error: nothing changes 'value', so it has to be 'const'
-template_const.lev:28:17: error: this function does not change its object, so write 'const' after the ')'
-template_const.lev:35:11: error: nothing changes 'local', so it has to be 'const'
+template_const.lev:26:7: error: nothing changes 'same', so it has to be 'const' [missing-const]
+template_const.lev:49:25: error: nothing changes 'value', so it has to be 'const' [missing-const]
+template_const.lev:28:17: error: this function does not change its object, so write 'const' after the ')' [missing-const]
+template_const.lev:35:11: error: nothing changes 'local', so it has to be 'const' [missing-const]

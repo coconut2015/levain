@@ -1,1 +1,1 @@
-released_contract_inherited.lev:17:28: error: 'Base.isReleased' also has to work after an error in the middle of a change, so its contract can only use the fields of the object
+released_contract_inherited.lev:17:28: error: 'Base.isReleased' also has to work after an error in the middle of a change, so its contract can only use the fields of the object [wrong-release]

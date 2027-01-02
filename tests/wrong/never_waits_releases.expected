@@ -1,2 +1,2 @@
-never_waits_releases.lev:37:20: error: 'Door.release' can wait, and 'Main.open' says 'never waits'
-never_waits_releases.lev:43:23: error: 'Rule.getLimit' can wait, and 'Main.check' says 'never waits'
+never_waits_releases.lev:37:20: error: 'Door.release' can wait, and 'Main.open' says 'never waits' [waits-in-lock]
+never_waits_releases.lev:43:23: error: 'Rule.getLimit' can wait, and 'Main.check' says 'never waits' [waits-in-lock]

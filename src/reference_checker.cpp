@@ -242,7 +242,7 @@ namespace levain
                 {
                     if (change.first->maker != nullptr)
                     {
-                        report (m_function->node,
+                        report (m_function->node, "wrong-singleton",
                                 "making this singleton changes '" + change.first->name +
                                     "', and its first use can be anywhere; change it in a function "
                                     "of its own");
@@ -251,7 +251,7 @@ namespace levain
             }
 
             void
-            report (const Node* node, const std::string& message)
+            report (const Node* node, const char* name, const std::string& message)
             {
                 while (node->lexeme.line == 0 && node->firstChild != nullptr)
                 {
@@ -262,7 +262,7 @@ namespace levain
                                                                node->lexeme.column);
                 if (m_reported.insert (place).second)
                 {
-                    m_program.diagnostics.push_back (diagnose (node, message));
+                    m_program.diagnostics.push_back (diagnose (node, name, message));
                 }
             }
 
@@ -985,10 +985,11 @@ namespace levain
                     {
                         if (m_left.count (m_openLoops[i]) == 0)
                         {
-                            report (node, "each task has one 'get ()' or 'stop ()', and the next "
-                                          "round of this "
-                                          "loop would need another one for '" +
-                                              task.symbol->name + "'");
+                            report (node, "wrong-task",
+                                    "each task has one 'get ()' or 'stop ()', and the next "
+                                    "round of this "
+                                    "loop would need another one for '" +
+                                        task.symbol->name + "'");
                             break;
                         }
                     }
@@ -1017,7 +1018,7 @@ namespace levain
                         continue;
                     }
                     const bool isJump = node->kind != NodeKind::Block;
-                    report (isJump ? node : task.start,
+                    report (isJump ? node : task.start, "lost-exception",
                             "'" + task.start->symbol->name +
                                 "' can throw, and nobody would get that exception " +
                                 (isJump ? "here" : "if the block ends without a 'get ()'") +
@@ -1263,7 +1264,7 @@ namespace levain
                 }
                 else if (!isTaken)
                 {
-                    report (handler->firstChild,
+                    report (handler->firstChild, "lost-exception",
                             "'" + task.start->symbol->name +
                                 "' can throw, and nobody would get that exception if this 'catch' "
                                 "gets something else first; call '" +
@@ -1295,7 +1296,7 @@ namespace levain
                                 !areApart (task.ends[i].branches, task.ends[j].branches))
                             {
                                 const bool isStop = task.ends[j].node->kind == NodeKind::Stop;
-                                report (task.ends[i].node,
+                                report (task.ends[i].node, "wrong-task",
                                         "'" + task.symbol->name +
                                             (isStop ? ".stop ()' is above already, so nobody can "
                                                       "ask for the result or stop it again"
@@ -1392,7 +1393,7 @@ namespace levain
                         const std::string who = task.symbol == nullptr
                                                     ? "a task without a name"
                                                     : "the task '" + task.symbol->name + "'";
-                        report (event.node,
+                        report (event.node, "still-used",
                                 describe (event.path) +
                                     (reference.canChange ? " cannot be used here, since " + who +
                                                                " can change it until its end"
@@ -1720,7 +1721,7 @@ namespace levain
                             getRoot (place)->symbol == root->symbol && !isApart (other, place))
                         {
                             std::string variable = "'" + root->symbol->name + "'";
-                            report (getRoot (place),
+                            report (getRoot (place), "still-used",
                                     "a part of " + variable +
                                         " that can change is used in this statement, so nothing "
                                         "else in it can use " +
@@ -1782,9 +1783,9 @@ namespace levain
                             if (!areBothPlaces && (left.canChange || right.canChange) &&
                                 left.path.overlaps (right.path))
                             {
-                                report (b.node, "this and another argument both refer to " +
-                                                    describe (left.path) +
-                                                    ", which can change here");
+                                report (b.node, "still-used",
+                                        "this and another argument both refer to " +
+                                            describe (left.path) + ", which can change here");
                                 return;
                             }
                         }
@@ -1816,9 +1817,10 @@ namespace levain
                         if (function->singletons.count (singleton) != 0 &&
                             (canChange || reference.canChange))
                         {
-                            report (value, "this is a part of '" + singleton->name + "', which '" +
-                                               function->name + "' also " +
-                                               (canChange ? "changes" : "uses") + " by itself");
+                            report (value, "still-used",
+                                    "this is a part of '" + singleton->name + "', which '" +
+                                        function->name + "' also " +
+                                        (canChange ? "changes" : "uses") + " by itself");
                             return;
                         }
                     }
@@ -1832,9 +1834,10 @@ namespace levain
                 if (holdsSlices (call->symbol->type) && findSlice (value) != nullptr &&
                     call->symbol->facts.resultOrigins.count (parameter) != 0)
                 {
-                    report (value, "the result of '" + call->symbol->name +
-                                       "' can keep this part of an array, made with 'slice', which "
-                                       "does not keep the array; use 'copy'");
+                    report (value, "lives-longer",
+                            "the result of '" + call->symbol->name +
+                                "' can keep this part of an array, made with 'slice', which "
+                                "does not keep the array; use 'copy'");
                 }
             }
 
@@ -1845,9 +1848,10 @@ namespace levain
                 if (holdsReferences (call->symbol->type) && isHandedOut (value) &&
                     call->symbol->facts.resultOrigins.count (parameter) != 0)
                 {
-                    report (value, "a part that a function hands out so that it can change is only "
-                                   "used in this statement, but the result of '" +
-                                       call->symbol->name + "' refers to it");
+                    report (value, "still-used",
+                            "a part that a function hands out so that it can change is only "
+                            "used in this statement, but the result of '" +
+                                call->symbol->name + "' refers to it");
                     return;
                 }
                 bool isReferring =
@@ -1859,7 +1863,7 @@ namespace levain
                 }
                 if (getRoot (value) == nullptr || !isA (value->type, parameter->type))
                 {
-                    report (value,
+                    report (value, "lives-longer",
                             "the result of '" + call->symbol->name +
                                 "' refers to this "
                                 "value, which is gone after this line; give it a name first");
@@ -1884,16 +1888,17 @@ namespace levain
                     const Symbol* variable = reference.path.variable;
                     if (variable->maker != nullptr)
                     {
-                        report (node->firstChild, "this refers to the singleton '" +
-                                                      variable->name +
-                                                      "', which the caller would not see");
+                        report (node->firstChild, "lives-longer",
+                                "this refers to the singleton '" + variable->name +
+                                    "', which the caller would not see");
                         return;
                     }
                     // what another name stands for is in the list too
                     if (!variable->isParameter && variable->source == nullptr)
                     {
-                        report (node->firstChild, "this refers to '" + variable->name +
-                                                      "', which is gone when the function returns");
+                        report (node->firstChild, "lives-longer",
+                                "this refers to '" + variable->name +
+                                    "', which is gone when the function returns");
                         return;
                     }
                 }
@@ -1972,8 +1977,9 @@ namespace levain
                         if (name.symbol != nullptr && name.symbol->node->kind == NodeKind::Let &&
                             name.symbol->node->lastChild->kind == NodeKind::Locked)
                         {
-                            report (event.node, what + " cannot change here, since this block has "
-                                                       "the lock of something in it");
+                            report (event.node, "still-used",
+                                    what + " cannot change here, since this block has "
+                                           "the lock of something in it");
                             continue;
                         }
                         // the iterator of a loop, which has a name that nobody can write
@@ -1983,7 +1989,7 @@ namespace levain
                         {
                             std::string loop = " here, since the loop with '" +
                                                name.symbol->name.substr (end + 1) + "' ";
-                            report (event.node,
+                            report (event.node, "still-used",
                                     what + (reference.canChange
                                                 ? " cannot be used" + loop + "can change it"
                                                 : " cannot change" + loop + "goes through it"));
@@ -1991,11 +1997,11 @@ namespace levain
                         }
                         std::string who =
                             name.symbol == nullptr ? "the result" : "'" + name.symbol->name + "'";
-                        report (event.node, reference.canChange
-                                                ? what + " cannot be used here, since " + who +
-                                                      " can change it and is still needed"
-                                                : what + " cannot change here, since " + who +
-                                                      " refers to it and is still needed");
+                        report (event.node, "still-used",
+                                reference.canChange ? what + " cannot be used here, since " + who +
+                                                          " can change it and is still needed"
+                                                    : what + " cannot change here, since " + who +
+                                                          " refers to it and is still needed");
                         return;
                     }
                 }
@@ -2011,12 +2017,13 @@ namespace levain
             if (isInvariant (function) &&
                 (function->facts.looksAround || function->facts.mayNotEnd))
             {
-                program.diagnostics.push_back (diagnose (
-                    function->node, function->facts.looksAround
-                                        ? "an invariant can only depend on the object, and this "
-                                          "depends on more"
-                                        : "an invariant has to come to an end, and this one may "
-                                          "need itself or run forever"));
+                program.diagnostics.push_back (
+                    diagnose (function->node, "wrong-contract",
+                              function->facts.looksAround
+                                  ? "an invariant can only depend on the object, and this "
+                                    "depends on more"
+                                  : "an invariant has to come to an end, and this one may "
+                                    "need itself or run forever"));
             }
             ReferenceChecker (program, function).check ();
         }

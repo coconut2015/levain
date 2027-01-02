@@ -1,2 +1,2 @@
-message_queues_fields.lev:6:11: error: a 'MessageQueue' for Holder is not supported yet
-message_queues_fields.lev:7:11: error: a 'Context' for int64 is not supported yet
+message_queues_fields.lev:6:11: error: a 'MessageQueue' for Holder is not supported yet [not-supported]
+message_queues_fields.lev:7:11: error: a 'Context' for int64 is not supported yet [not-supported]

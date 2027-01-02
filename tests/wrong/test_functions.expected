@@ -1,4 +1,4 @@
-test_functions.lev:5:17: error: a test takes no parameters and returns nothing
-test_functions.lev:11:24: error: a test takes no parameters and returns nothing
-test_functions.lev:18:9: error: 'levain test' calls this, so nobody can make sure of this
-test_functions.lev:23:17: error: 'levain test' starts the tests, so they have no 'main'
+test_functions.lev:5:17: error: a test takes no parameters and returns nothing [wrong-test]
+test_functions.lev:11:24: error: a test takes no parameters and returns nothing [wrong-test]
+test_functions.lev:18:9: error: 'levain test' calls this, so nobody can make sure of this [wrong-contract]
+test_functions.lev:23:17: error: 'levain test' starts the tests, so they have no 'main' [wrong-test]

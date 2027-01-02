@@ -1,1 +1,1 @@
-virtual_class.lev:23:15: error: only a function can be 'virtual' or 'override'
+virtual_class.lev:23:15: error: only a function can be 'virtual' or 'override' [wrong-syntax]

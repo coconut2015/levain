@@ -1,8 +1,8 @@
-reference_aliases.lev:86:28: error: this object refers to another one, so give it a name before using '.bank'
-reference_aliases.lev:87:45: error: this object refers to another one, so give it a name before using '.bank'
-reference_aliases.lev:94:44: error: 'view' can change, so another name for its elements is not allowed; use 'copy'
-reference_aliases.lev:96:39: error: 'view' can change, so another name for its elements is not allowed; use 'copy'
-reference_aliases.lev:104:26: error: this belongs to somebody else, who can change it; use 'copy'
-reference_aliases.lev:112:20: error: the 'finally' block changes 'numbers' after it is returned; use 'copy'
-reference_aliases.lev:132:25: error: the 'finally' block changes 'this' after it is returned; use 'copy'
-reference_aliases.lev:147:25: error: the 'finally' block changes 'this' after it is returned; use 'copy'
+reference_aliases.lev:86:28: error: this object refers to another one, so give it a name before using '.bank' [lives-longer]
+reference_aliases.lev:87:45: error: this object refers to another one, so give it a name before using '.bank' [lives-longer]
+reference_aliases.lev:94:44: error: 'view' can change, so another name for its elements is not allowed; use 'copy' [missing-copy]
+reference_aliases.lev:96:39: error: 'view' can change, so another name for its elements is not allowed; use 'copy' [missing-copy]
+reference_aliases.lev:104:26: error: this belongs to somebody else, who can change it; use 'copy' [missing-copy]
+reference_aliases.lev:112:20: error: the 'finally' block changes 'numbers' after it is returned; use 'copy' [missing-copy]
+reference_aliases.lev:132:25: error: the 'finally' block changes 'this' after it is returned; use 'copy' [missing-copy]
+reference_aliases.lev:147:25: error: the 'finally' block changes 'this' after it is returned; use 'copy' [missing-copy]

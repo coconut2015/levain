@@ -1,3 +1,3 @@
-context_links_task.lev:39:24: error: a part that a function hands out so that it can change is only used in this statement, and the task runs for longer
-context_links_task.lev:40:42: error: a part that a function hands out so that it can change is only used in this statement, and the task runs for longer
-context_links_task.lev:41:78: error: a part that a function hands out so that it can change is only used in this statement, and the task runs for longer
+context_links_task.lev:39:24: error: a part that a function hands out so that it can change is only used in this statement, and the task runs for longer [still-used]
+context_links_task.lev:40:42: error: a part that a function hands out so that it can change is only used in this statement, and the task runs for longer [still-used]
+context_links_task.lev:41:78: error: a part that a function hands out so that it can change is only used in this statement, and the task runs for longer [still-used]

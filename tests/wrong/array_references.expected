@@ -1,8 +1,8 @@
-array_references.lev:35:22: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
-array_references.lev:38:22: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
-array_references.lev:41:22: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
-array_references.lev:44:22: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
-array_references.lev:47:22: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
-array_references.lev:50:22: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
-array_references.lev:52:14: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
-array_references.lev:52:21: error: 'bank' cannot change here, since 'first' refers to it and is still needed
+array_references.lev:35:22: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed [still-used]
+array_references.lev:38:22: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed [still-used]
+array_references.lev:41:22: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed [still-used]
+array_references.lev:44:22: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed [still-used]
+array_references.lev:47:22: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed [still-used]
+array_references.lev:50:22: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed [still-used]
+array_references.lev:52:14: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed [still-used]
+array_references.lev:52:21: error: 'bank' cannot change here, since 'first' refers to it and is still needed [still-used]

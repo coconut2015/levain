@@ -4238,8 +4238,8 @@ namespace levain
                 std::sort (m_program.unproved.begin (), m_program.unproved.end (),
                            [] (const Diagnostic& a, const Diagnostic& b)
                            {
-                               return std::tie (a.path, a.line, a.column, a.message) <
-                                      std::tie (b.path, b.line, b.column, b.message);
+                               return std::tie (a.path, a.line, a.column, a.message, a.example) <
+                                      std::tie (b.path, b.line, b.column, b.message, b.example);
                            });
             }
 
@@ -4459,11 +4459,8 @@ namespace levain
                 {
                     return;
                 }
-                if (!example.empty ())
-                {
-                    message += "\n    it could fail with " + example;
-                }
-                m_program.unproved.push_back (diagnoseInside (node, message));
+                m_program.unproved.push_back (diagnoseInside (node, "not-proved", message));
+                m_program.unproved.back ().example = example;
             }
 
             /** The elements of one array that a call changes, two by two. They have to differ. */
@@ -5183,7 +5180,7 @@ namespace levain
                         if (!function->facts.error.empty ())
                         {
                             m_program.diagnostics.push_back (diagnose (
-                                isOwn (function, node) ? node : function->node,
+                                isOwn (function, node) ? node : function->node, "broken-promise",
                                 "'" + function->name +
                                     "' could stop with an error: " + function->facts.error));
                         }

@@ -1,2 +1,2 @@
-transaction_field_names.lev:13:18: error: 'system:Transaction.exception' is not public; use 'getException ()'
-transaction_field_names.lev:14:18: error: 'system:Transaction.error' is not public; use 'getError ()'
+transaction_field_names.lev:13:18: error: 'system:Transaction.exception' is not public; use 'getException ()' [not-public]
+transaction_field_names.lev:14:18: error: 'system:Transaction.error' is not public; use 'getError ()' [not-public]

@@ -1,1 +1,1 @@
-space_after_comma.lev:5:18: error: write one space after ','
+space_after_comma.lev:5:18: error: write one space after ',' [wrong-style]

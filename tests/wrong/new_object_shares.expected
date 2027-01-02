@@ -1,4 +1,4 @@
-new_object_shares.lev:41:22: error: 'Shape.change' changes this object, which can share its arrays with others; use 'copy'
-new_object_shares.lev:42:16: error: 'Shape.change' changes this object, which can share its arrays with others; use 'copy'
-new_object_shares.lev:43:35: error: 'Shape.change' changes this object, which can share its arrays with others; use 'copy'
-new_object_shares.lev:45:16: error: 'shapes' cannot change, since it is 'const'
+new_object_shares.lev:41:22: error: 'Shape.change' changes this object, which can share its arrays with others; use 'copy' [missing-copy]
+new_object_shares.lev:42:16: error: 'Shape.change' changes this object, which can share its arrays with others; use 'copy' [missing-copy]
+new_object_shares.lev:43:35: error: 'Shape.change' changes this object, which can share its arrays with others; use 'copy' [missing-copy]
+new_object_shares.lev:45:16: error: 'shapes' cannot change, since it is 'const' [cannot-change]

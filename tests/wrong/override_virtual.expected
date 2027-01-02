@@ -1,1 +1,1 @@
-override_virtual.lev:25:25: error: this replaces 'Shape.getArea', so write 'override' in place of 'virtual'
+override_virtual.lev:25:25: error: this replaces 'Shape.getArea', so write 'override' in place of 'virtual' [wrong-override]

@@ -45,7 +45,7 @@ the message of the compiler shows its way:
 
 .. code-block:: text
 
-   example.lev:29:15: error: 'ExceptionExample.outer' can throw 'BrokenException', through 'ExceptionExample.middle', 'ExceptionExample.inner'
+   example.lev:29:15: error: 'ExceptionExample.outer' can throw 'BrokenException', through 'ExceptionExample.middle', 'ExceptionExample.inner' [not-allowed-exception]
 
 An exception that nobody catches ends the program with the exit code 1, and writes its class and its
 message:
@@ -124,7 +124,7 @@ is an error too. ``never errors`` counts that, and says where the object can be 
 .. code-block:: text
 
    part.lev:33:15: error: 'Main.refresh' could stop with an error: line 35, an earlier error in 'Part.spoil' can have
-   left a 'Part' broken
+   left a 'Part' broken [broken-promise]
 
 - **An object of a class without invariants is never broken**, nor one whose functions cannot have an error while they
   change what an invariant is about.

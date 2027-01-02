@@ -1,8 +1,8 @@
-shared_contexts_waits.lev:48:36: error: 'Step.getAmount' can wait, and nothing can wait in a 'synchronized' block
-shared_contexts_waits.lev:58:13: error: this waits for another lock, and nothing can wait in a 'synchronized' block
-shared_contexts_waits.lev:62:36: error: 'Main.getBalance' can wait, and nothing can wait in a 'synchronized' block
-shared_contexts_waits.lev:63:40: error: another task can be making 'Settings' now, and nothing can wait in a 'synchronized' block; give it a name before the block
-shared_contexts_waits.lev:64:36: error: another task can be making 'Settings' now, and nothing can wait in a 'synchronized' block; give it a name before the block
-shared_contexts_waits.lev:65:13: error: a 'tasks' block waits for its tasks, and nothing can wait in a 'synchronized' block
-shared_contexts_waits.lev:67:28: error: 'Main.addStep' can throw, and nobody would get that exception; give the task a name and call its 'get ()', or catch it in the task
-shared_contexts_waits.lev:75:43: error: this can wait, and nothing can wait in a 'synchronized' block
+shared_contexts_waits.lev:48:36: error: 'Step.getAmount' can wait, and nothing can wait in a 'synchronized' block [waits-in-lock]
+shared_contexts_waits.lev:58:13: error: this waits for another lock, and nothing can wait in a 'synchronized' block [waits-in-lock]
+shared_contexts_waits.lev:62:36: error: 'Main.getBalance' can wait, and nothing can wait in a 'synchronized' block [waits-in-lock]
+shared_contexts_waits.lev:63:40: error: another task can be making 'Settings' now, and nothing can wait in a 'synchronized' block; give it a name before the block [waits-in-lock]
+shared_contexts_waits.lev:64:36: error: another task can be making 'Settings' now, and nothing can wait in a 'synchronized' block; give it a name before the block [waits-in-lock]
+shared_contexts_waits.lev:65:13: error: a 'tasks' block waits for its tasks, and nothing can wait in a 'synchronized' block [waits-in-lock]
+shared_contexts_waits.lev:67:28: error: 'Main.addStep' can throw, and nobody would get that exception; give the task a name and call its 'get ()', or catch it in the task [lost-exception]
+shared_contexts_waits.lev:75:43: error: this can wait, and nothing can wait in a 'synchronized' block [waits-in-lock]

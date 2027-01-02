@@ -1,8 +1,8 @@
-singleton_makers.lev:7:21: error: 'getInstance' of a singleton is 'static' and has no parameters
-singleton_makers.lev:18:33: error: 'getInstance' of a singleton is 'static' and has no parameters
-singleton_makers.lev:29:12: error: everybody gets the same singleton, so write '&' after its type
-singleton_makers.lev:40:18: error: 'getInstance' gives the object of its own class, 'OfNumber'
-singleton_makers.lev:51:18: error: 'getInstance' gives the object of its own class, 'OfOther'
-singleton_makers.lev:63:9: error: a condition for a singleton is not supported yet
-singleton_makers.lev:74:17: error: everybody gets the same singleton, so write '&' after its type
-singleton_makers.lev:83:18: error: a 'static' function has no object that it could hand out a part of, so leave out '&', or mark the class with '@singleton'
+singleton_makers.lev:7:21: error: 'getInstance' of a singleton is 'static' and has no parameters [wrong-singleton]
+singleton_makers.lev:18:33: error: 'getInstance' of a singleton is 'static' and has no parameters [wrong-singleton]
+singleton_makers.lev:29:12: error: everybody gets the same singleton, so write '&' after its type [wrong-singleton]
+singleton_makers.lev:40:18: error: 'getInstance' gives the object of its own class, 'OfNumber' [wrong-singleton]
+singleton_makers.lev:51:18: error: 'getInstance' gives the object of its own class, 'OfOther' [wrong-singleton]
+singleton_makers.lev:63:9: error: a condition for a singleton is not supported yet [not-supported]
+singleton_makers.lev:74:17: error: everybody gets the same singleton, so write '&' after its type [wrong-singleton]
+singleton_makers.lev:83:18: error: a 'static' function has no object that it could hand out a part of, so leave out '&', or mark the class with '@singleton' [unneeded-ampersand]

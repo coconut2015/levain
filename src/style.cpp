@@ -74,9 +74,9 @@ namespace levain
             std::vector<bool> m_headers;   // for each open bracket, whether it is such a header
 
             [[noreturn]] void
-            fail (std::size_t position, const std::string& message) const
+            fail (std::size_t position, const char* name, const std::string& message) const
             {
-                throw SyntaxError (m_line, int (position) + 1, message);
+                throw SyntaxError (m_line, int (position) + 1, name, message);
             }
 
             void
@@ -93,7 +93,7 @@ namespace levain
                 }
                 if (line[first] == '\t')
                 {
-                    fail (first, "use 4 spaces and no tab");
+                    fail (first, "wrong-style", "use 4 spaces and no tab");
                 }
                 if (m_inAssembly && line[first] != '}')
                 {
@@ -135,7 +135,7 @@ namespace levain
                     }
                     if (line[begin] == '\t')
                     {
-                        fail (begin, "use a space and no tab");
+                        fail (begin, "wrong-style", "use a space and no tab");
                     }
                     if (line.substr (begin, 2) == "//")
                     {
@@ -180,11 +180,11 @@ namespace levain
                 std::size_t spaces = line.find ("  ");
                 if (tab < end)
                 {
-                    fail (tab, "use a space and no tab");
+                    fail (tab, "wrong-style", "use a space and no tab");
                 }
                 if (spaces < end)
                 {
-                    fail (spaces, "one space between the words of an import");
+                    fail (spaces, "wrong-style", "one space between the words of an import");
                 }
             }
 
@@ -212,9 +212,10 @@ namespace levain
                 }
                 if (first != std::size_t (depth) * 4)
                 {
-                    fail (first, "this line starts after " + std::to_string (first) +
-                                     (first == 1 ? " space" : " spaces") + ", and not after " +
-                                     std::to_string (depth * 4));
+                    fail (first, "wrong-style",
+                          "this line starts after " + std::to_string (first) +
+                              (first == 1 ? " space" : " spaces") + ", and not after " +
+                              std::to_string (depth * 4));
                 }
             }
 
@@ -413,7 +414,7 @@ namespace levain
             {
                 if (!isRight)
                 {
-                    fail (position, "write " + style);
+                    fail (position, "wrong-style", "write " + style);
                 }
             }
 

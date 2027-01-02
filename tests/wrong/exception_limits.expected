@@ -1,8 +1,8 @@
-exception_limits.lev:35:19: error: 'Shape.money' never throws 'BankException', and this replaces it
-exception_limits.lev:41:21: error: 'Wider.bank' can also throw 'FrozenException'
-exception_limits.lev:59:22: error: each exception that 'system:Exception' could get here is already caught above
-exception_limits.lev:72:22: error: nothing in this 'try' block throws 'FrozenException'
-exception_limits.lev:79:15: error: 'Limits.rest' can throw 'BankException' but not 'FrozenException' or 'NoMoneyException', through 'Shape.bank'
-exception_limits.lev:94:21: error: 'Limits.restOfAny' can also throw 'BankException', through 'Shape.any'
-exception_limits.lev:94:21: error: 'Limits.restOfAny' can also throw any exception but not 'BankException', through 'Shape.any'
-exception_limits.lev:115:21: error: 'Limits.again' can also throw 'BankException' but not 'NoMoneyException', through 'Shape.any'
+exception_limits.lev:35:19: error: 'Shape.money' never throws 'BankException', and this replaces it [wrong-override]
+exception_limits.lev:41:21: error: 'Wider.bank' can also throw 'FrozenException' [not-allowed-exception]
+exception_limits.lev:59:22: error: each exception that 'system:Exception' could get here is already caught above [never-thrown]
+exception_limits.lev:72:22: error: nothing in this 'try' block throws 'FrozenException' [never-thrown]
+exception_limits.lev:79:15: error: 'Limits.rest' can throw 'BankException' but not 'FrozenException' or 'NoMoneyException', through 'Shape.bank' [not-allowed-exception]
+exception_limits.lev:94:21: error: 'Limits.restOfAny' can also throw 'BankException', through 'Shape.any' [not-allowed-exception]
+exception_limits.lev:94:21: error: 'Limits.restOfAny' can also throw any exception but not 'BankException', through 'Shape.any' [not-allowed-exception]
+exception_limits.lev:115:21: error: 'Limits.again' can also throw 'BankException' but not 'NoMoneyException', through 'Shape.any' [not-allowed-exception]

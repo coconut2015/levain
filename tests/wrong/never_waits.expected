@@ -1,7 +1,7 @@
-never_waits.lev:16:15: error: another task can be making 'Settings' now, and 'Settings.getInstance' says 'never waits'
-never_waits.lev:34:9: error: this waits for a lock, and 'Locking.getAmount' says 'never waits'
-never_waits.lev:47:21: error: 'Main.getBalance' can wait, and 'Rule.getLimit' says 'never waits'
-never_waits.lev:61:25: error: another task can be making 'Settings' now, and what 'Strict.getLimit' replaces says 'never waits'; take it as an argument
-never_waits.lev:79:21: error: 'Rule.getOther' can wait, and 'Main.askRule' says 'never waits'
-never_waits.lev:87:9: error: a 'tasks' block waits for its tasks, and 'Main.run' says 'never waits'
-never_waits.lev:99:21: error: another task can be making 'Settings' now, and 'Main.getSettings' says 'never waits'; take it as an argument
+never_waits.lev:16:15: error: another task can be making 'Settings' now, and 'Settings.getInstance' says 'never waits' [waits-in-lock]
+never_waits.lev:34:9: error: this waits for a lock, and 'Locking.getAmount' says 'never waits' [waits-in-lock]
+never_waits.lev:47:21: error: 'Main.getBalance' can wait, and 'Rule.getLimit' says 'never waits' [waits-in-lock]
+never_waits.lev:61:25: error: another task can be making 'Settings' now, and what 'Strict.getLimit' replaces says 'never waits'; take it as an argument [waits-in-lock]
+never_waits.lev:79:21: error: 'Rule.getOther' can wait, and 'Main.askRule' says 'never waits' [waits-in-lock]
+never_waits.lev:87:9: error: a 'tasks' block waits for its tasks, and 'Main.run' says 'never waits' [waits-in-lock]
+never_waits.lev:99:21: error: another task can be making 'Settings' now, and 'Main.getSettings' says 'never waits'; take it as an argument [waits-in-lock]

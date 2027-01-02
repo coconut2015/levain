@@ -90,7 +90,7 @@ namespace levain
                     if (child->kind == NodeKind::Start && node->kind != NodeKind::Let &&
                         !child->firstChild->symbol->exceptions.empty ())
                     {
-                        report (child->firstChild,
+                        report (child->firstChild, "lost-exception",
                                 "'" + child->firstChild->symbol->name +
                                     "' can throw, and nobody would get that exception; give the "
                                     "task a name and call its 'get ()', or catch it in the task");
@@ -131,7 +131,7 @@ namespace levain
                 m_limited = function;
                 if (function->isSingleton)
                 {
-                    report (own != nullptr ? own : function->node,
+                    report (own != nullptr ? own : function->node, "waits-in-lock",
                             "another task can be making '" + function->type->name + "' now" +
                                 m_noWait);
                 }
@@ -143,12 +143,12 @@ namespace levain
                         std::any_of (contracts.begin (), contracts.end (),
                                      [] (const Node* contract) { return canWait (contract); }))
                     {
-                        report (own != nullptr ? own : function->node,
+                        report (own != nullptr ? own : function->node, "waits-in-lock",
                                 "a contract or an invariant can wait" + m_noWait);
                     }
                     else if (!function->isVirtual && !function->singletons.empty ())
                     {
-                        report (own != nullptr ? own : function->node,
+                        report (own != nullptr ? own : function->node, "waits-in-lock",
                                 "another task can be making '" +
                                     (*function->singletons.begin ())->type->name + "' now" +
                                     m_noWait);
@@ -182,7 +182,7 @@ namespace levain
                                   [] (const Node* lock) { return canWait (lock->lastChild); });
                 if (waiting != locks.end ())
                 {
-                    report (*waiting,
+                    report (*waiting, "waits-in-lock",
                             (m_limited == nullptr && !m_isInRound ? "this waits for another lock"
                                                                   : "this waits for a lock") +
                                 m_noWait);
@@ -190,13 +190,15 @@ namespace levain
                 }
                 if (m_isInRound && node->kind == NodeKind::Start)
                 {
-                    report (node, "the rounds of a '@parallel' loop run at the same time, so none "
-                                  "can start a task in the block around the loop");
+                    report (node, "parallel-loop",
+                            "the rounds of a '@parallel' loop run at the same time, so none "
+                            "can start a task in the block around the loop");
                     return true;
                 }
                 if (isTasks (node))
                 {
-                    report (node, "a 'tasks' block waits for its tasks" + m_noWait);
+                    report (node, "waits-in-lock",
+                            "a 'tasks' block waits for its tasks" + m_noWait);
                     return true;
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
@@ -215,17 +217,19 @@ namespace levain
                                               : nullptr;
                 if (singleton != nullptr)
                 {
-                    report (node, "another task can be making '" + singleton->type->name + "' now" +
-                                      m_noWait +
-                                      (m_limited == nullptr ? "; give it a name before the block"
-                                                            : "; take it as an argument"));
+                    report (node, "waits-in-lock",
+                            "another task can be making '" + singleton->type->name + "' now" +
+                                m_noWait +
+                                (m_limited == nullptr ? "; give it a name before the block"
+                                                      : "; take it as an argument"));
                     return true;
                 }
                 if (canWaitItself (node))
                 {
-                    report (node, (called != nullptr ? "'" + called->name + "' can wait"
-                                                     : std::string ("this can wait")) +
-                                      m_noWait);
+                    report (node, "waits-in-lock",
+                            (called != nullptr ? "'" + called->name + "' can wait"
+                                               : std::string ("this can wait")) +
+                                m_noWait);
                     return true;
                 }
                 return false;
@@ -279,9 +283,9 @@ namespace levain
                     if (holdsContext (value->type) && getRoot (value) == nullptr &&
                         canReturnLinkOf (function, parameter))
                     {
-                        report (value, "this is gone after this line, and the result of '" +
-                                           function->name +
-                                           "' can be a link of it; give it a name first");
+                        report (value, "wrong-context",
+                                "this is gone after this line, and the result of '" +
+                                    function->name + "' can be a link of it; give it a name first");
                     }
                 }
             }
@@ -296,10 +300,11 @@ namespace levain
                     {
                         if (isContextType (source->type) && isContextAt (source, place))
                         {
-                            report (place, what + " '" + describePlace (place) + "', and '" +
-                                               variable->name +
-                                               "' can have links of it until its block ends; put "
-                                               "what needs them into a block of its own");
+                            report (place, "wrong-context",
+                                    what + " '" + describePlace (place) + "', and '" +
+                                        variable->name +
+                                        "' can have links of it until its block ends; put "
+                                        "what needs them into a block of its own");
                             return false;
                         }
                     }
@@ -356,10 +361,11 @@ namespace levain
                     requireNoPart (node, value, "a task of '" + function->name + "'");
                     if (isUsedByBlock (value))
                     {
-                        report (value, "'" + function->name + "' can let a task use '" +
-                                           describePlace (value) +
-                                           "', in which this block makes its memory; call it "
-                                           "outside of the block");
+                        report (value, "wrong-task",
+                                "'" + function->name + "' can let a task use '" +
+                                    describePlace (value) +
+                                    "', in which this block makes its memory; call it "
+                                    "outside of the block");
                     }
                 }
             }
@@ -384,9 +390,10 @@ namespace levain
                 const std::string place = "'" + describePlace (value) + "'";
                 if (isUsedByBlock (value))
                 {
-                    report (value, "this block makes its memory in " + place +
-                                       ", so no task can do that at the same time; start the task "
-                                       "outside of the block");
+                    report (value, "wrong-task",
+                            "this block makes its memory in " + place +
+                                ", so no task can do that at the same time; start the task "
+                                "outside of the block");
                     return;
                 }
                 // checkReplaced () reports the other arguments of what can replace it
@@ -411,9 +418,10 @@ namespace levain
                     if (value != lent && holdsPointers (value->type) &&
                         (uses (value, lent) || hasLinkOf (value, lent)))
                     {
-                        report (value, who + " changes '" + describePlace (lent) +
-                                           "' and its counters, and this could be a part of it" +
-                                           (holdsLinks (value->type) ? "" : "; use 'copy'"));
+                        report (value, "missing-copy",
+                                who + " changes '" + describePlace (lent) +
+                                    "' and its counters, and this could be a part of it" +
+                                    (holdsLinks (value->type) ? "" : "; use 'copy'"));
                     }
                 }
             }
@@ -455,7 +463,8 @@ namespace levain
                 {
                     if (arePartsOfEachOther (replaced, context))
                     {
-                        report (replaced, what + "which this block uses; call it after the block");
+                        report (replaced, "wrong-context",
+                                what + "which this block uses; call it after the block");
                         return;
                     }
                 }
@@ -469,7 +478,8 @@ namespace levain
                     const Node* value = valueOf (child);
                     if (value != replaced && holdsPointers (value->type) && uses (value, replaced))
                     {
-                        report (value, what + "and this could be a part of it; use 'copy'");
+                        report (value, "missing-copy",
+                                what + "and this could be a part of it; use 'copy'");
                     }
                 }
             }
@@ -546,7 +556,7 @@ namespace levain
                 {
                     if (function->facts.counted.count (singleton) != 0)
                     {
-                        report (node,
+                        report (node, "missing-copy",
                                 "'" + function->name +
                                     "' can count one more name for a part of the singleton '" +
                                     singleton->type->name + "', which could stay in '" +
@@ -556,9 +566,9 @@ namespace levain
             }
 
             void
-            report (const Node* node, const std::string& message)
+            report (const Node* node, const char* name, const std::string& message)
             {
-                m_program.diagnostics.push_back (diagnose (node, message));
+                m_program.diagnostics.push_back (diagnose (node, name, message));
             }
 
             /**
@@ -583,18 +593,19 @@ namespace levain
                 const BlockFacts facts = findBlockFacts (m_function, body);
                 for (const Symbol* symbol : facts.refilled)
                 {
-                    report (loop, "a round gets or frees memory of " + nameOf (symbol) +
-                                      ", and the rounds of a '@parallel' loop run at the same "
-                                      "time; only what has no memory of its own can change, such "
-                                      "as numbers");
+                    report (loop, "parallel-loop",
+                            "a round gets or frees memory of " + nameOf (symbol) +
+                                ", and the rounds of a '@parallel' loop run at the same "
+                                "time; only what has no memory of its own can change, such "
+                                "as numbers");
                     return;
                 }
                 for (const Symbol* symbol : facts.counted)
                 {
-                    report (loop, "a round can count one more name for a part of " +
-                                      nameOf (symbol) +
-                                      ", which the other rounds can use at the same time; use a "
-                                      "'copy'");
+                    report (loop, "missing-copy",
+                            "a round can count one more name for a part of " + nameOf (symbol) +
+                                ", which the other rounds can use at the same time; use a "
+                                "'copy'");
                     return;
                 }
             }
@@ -620,7 +631,7 @@ namespace levain
                 {
                     if (isShared (lock) && facts.counted.count (lock->symbol) != 0)
                     {
-                        report (lock->lastChild->firstChild,
+                        report (lock->lastChild->firstChild, "missing-copy",
                                 (isWhen ? "this 'when'" : "this block") +
                                     std::string (" can count one more name for a part of what it "
                                                  "reads, and others can read it at the same time; "
@@ -658,9 +669,10 @@ namespace levain
                     {
                         if (singleton->isMutable)
                         {
-                            report (node, "this uses " + nameOf (singleton) +
-                                              ", which can change, and the rounds of a "
-                                              "'@parallel' loop run at the same time");
+                            report (node, "parallel-loop",
+                                    "this uses " + nameOf (singleton) +
+                                        ", which can change, and the rounds of a "
+                                        "'@parallel' loop run at the same time");
                             return;
                         }
                     }
@@ -681,13 +693,15 @@ namespace levain
                     const std::string what = "the singleton '" + singleton->type->name + "'";
                     if (singleton->isMutable)
                     {
-                        report (call, name + " uses " + what +
-                                          ", which can change, so it cannot be a task");
+                        report (call, "wrong-task",
+                                name + " uses " + what +
+                                    ", which can change, so it cannot be a task");
                     }
                     else if (function->facts.counted.count (singleton) != 0)
                     {
-                        report (call, name + " can count one more name for a part of " + what +
-                                          ", so it cannot be a task; let it keep a 'copy'");
+                        report (call, "missing-copy",
+                                name + " can count one more name for a part of " + what +
+                                    ", so it cannot be a task; let it keep a 'copy'");
                     }
                 }
                 const Node* child = call->firstChild->next;
@@ -723,7 +737,7 @@ namespace levain
                 }
                 const std::string name = parameter->name == "this" ? "its object"
                                                                    : "'" + parameter->name + "'";
-                report (value,
+                report (value, "wrong-task",
                         isRefilled
                             ? "'" + function->name + "' gets or frees memory of " + name +
                                   ", which belongs to whoever starts the task; let it return "
@@ -741,8 +755,9 @@ namespace levain
             {
                 if (!belongsToTask (value, true))
                 {
-                    report (value, "something in this belongs to somebody outside of the new "
-                                   "context; use 'copy' to put it there");
+                    report (value, "missing-copy",
+                            "something in this belongs to somebody outside of the new "
+                            "context; use 'copy' to put it there");
                 }
             }
 

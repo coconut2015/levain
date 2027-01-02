@@ -1,1 +1,1 @@
-atomic_errors.lev:7:15: error: 'Main.count' could stop with an error: system/Atomic.lev:36, not proved: this 'check' holds
+atomic_errors.lev:7:15: error: 'Main.count' could stop with an error: system/Atomic.lev:36, not proved: this 'check' holds [broken-promise]

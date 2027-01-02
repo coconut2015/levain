@@ -1,7 +1,7 @@
-tasks_stop_names.lev:16:23: error: 'stop' takes no arguments
-tasks_stop_names.lev:17:38: error: expected int64, but this is nothing
-tasks_stop_names.lev:18:17: error: a task has no 'cancel'; 'get ()' waits for its result, and 'stop ()' asks it to stop
-tasks_stop_names.lev:19:24: error: a task has no 'isStopped'; 'get ()' waits for its result, and 'stop ()' asks it to stop
-tasks_stop_names.lev:20:25: error: 'Task.isStopped' takes no arguments
-tasks_stop_names.lev:21:18: error: 'Task' has no function named 'stop'
-tasks_stop_names.lev:22:38: error: these have different types, bool and int64
+tasks_stop_names.lev:16:23: error: 'stop' takes no arguments [wrong-arguments]
+tasks_stop_names.lev:17:38: error: expected int64, but this is nothing [wrong-type]
+tasks_stop_names.lev:18:17: error: a task has no 'cancel'; 'get ()' waits for its result, and 'stop ()' asks it to stop [wrong-task]
+tasks_stop_names.lev:19:24: error: a task has no 'isStopped'; 'get ()' waits for its result, and 'stop ()' asks it to stop [wrong-task]
+tasks_stop_names.lev:20:25: error: 'Task.isStopped' takes no arguments [wrong-task]
+tasks_stop_names.lev:21:18: error: 'Task' has no function named 'stop' [unknown-name]
+tasks_stop_names.lev:22:38: error: these have different types, bool and int64 [wrong-type]

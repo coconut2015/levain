@@ -1,2 +1,2 @@
-template_endless.lev:17:15: error: 'Grower' needs itself with other types, and that never ends
-template_endless.lev:18:15: error: 'Loop<int64>' does not work: 'Loop<int64>' contains itself; use an array for the inner ones (template_endless.lev:8:7)
+template_endless.lev:17:15: error: 'Grower' needs itself with other types, and that never ends [wrong-template]
+template_endless.lev:18:15: error: 'Loop<int64>' does not work: 'Loop<int64>' contains itself; use an array for the inner ones (template_endless.lev:8:7) [impossible-type]

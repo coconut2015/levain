@@ -1,1 +1,1 @@
-kept_memory.lev:60:23: error: 'Names' is a singleton, so only the 'return' of its 'getInstance' makes one; use 'Names.getInstance ()'
+kept_memory.lev:60:23: error: 'Names' is a singleton, so only the 'return' of its 'getInstance' makes one; use 'Names.getInstance ()' [wrong-singleton]

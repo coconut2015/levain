@@ -1,9 +1,9 @@
-interface_names.lev:33:2: error: '@implements' needs an interface, as in '@implements (Clickable)'
-interface_names.lev:48:14: error: '@implements' takes the names of interfaces
-interface_names.lev:25:19: error: 'Round' cannot have itself as an interface
-interface_names.lev:29:21: error: 'Box' is no interface
-interface_names.lev:38:14: error: there is no type named 'Missing'
-interface_names.lev:43:14: error: 'Box' is no interface
-interface_names.lev:53:21: error: 'Sized' is there twice
-interface_names.lev:12:25: error: two of these interfaces have a function 'getSize', so none can have both
-interface_names.lev:18:17: error: 'Again' has 'getSize' already, from 'Sized', so leave this out
+interface_names.lev:33:2: error: '@implements' needs an interface, as in '@implements (Clickable)' [wrong-annotation]
+interface_names.lev:48:14: error: '@implements' takes the names of interfaces [wrong-annotation]
+interface_names.lev:25:19: error: 'Round' cannot have itself as an interface [wrong-interface]
+interface_names.lev:29:21: error: 'Box' is no interface [wrong-interface]
+interface_names.lev:38:14: error: there is no type named 'Missing' [unknown-name]
+interface_names.lev:43:14: error: 'Box' is no interface [wrong-interface]
+interface_names.lev:53:21: error: 'Sized' is there twice [wrong-interface]
+interface_names.lev:12:25: error: two of these interfaces have a function 'getSize', so none can have both [wrong-interface]
+interface_names.lev:18:17: error: 'Again' has 'getSize' already, from 'Sized', so leave this out [name-taken]

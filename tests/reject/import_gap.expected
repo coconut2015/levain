@@ -1,1 +1,1 @@
-import_gap.lev:1:23: error: one space between the words of an import
+import_gap.lev:1:23: error: one space between the words of an import [wrong-style]

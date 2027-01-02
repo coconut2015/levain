@@ -1,1 +1,1 @@
-iterator_ways.lev:339:34: error: this loop needs an array or an object with the interface 'Iterable', and this is Deep
+iterator_ways.lev:339:34: error: this loop needs an array or an object with the interface 'Iterable', and this is Deep [wrong-loop]

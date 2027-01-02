@@ -1,1 +1,1 @@
-two_statements.lev:5:15: error: unexpected 'b'; each statement goes on its own line
+two_statements.lev:5:15: error: unexpected 'b'; each statement goes on its own line [wrong-syntax]

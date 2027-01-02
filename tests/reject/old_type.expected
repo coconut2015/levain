@@ -1,1 +1,1 @@
-old_type.lev:5:15: error: unexpected 'i64', expecting a type; classes start with a capital, and it is 'int64' and not 'i64'
+old_type.lev:5:15: error: unexpected 'i64', expecting a type; classes start with a capital, and it is 'int64' and not 'i64' [wrong-syntax]

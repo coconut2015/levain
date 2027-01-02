@@ -62,7 +62,7 @@ each name refers to:
 
 .. code-block:: text
 
-   example.lev:9:14: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
+   example.lev:9:14: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed [still-used]
 
 - Nothing changes while another name for it is still used.
 - Nothing refers to an object that is gone. An object without a name is gone after

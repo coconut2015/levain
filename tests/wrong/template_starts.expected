@@ -1,2 +1,2 @@
-template_starts.lev:6:17: error: nobody says which types this class has here, so put 'isTested' into a class that is no template
-template_starts.lev:15:17: error: nobody says which types this class has here, so put 'main' into a class that is no template
+template_starts.lev:6:17: error: nobody says which types this class has here, so put 'isTested' into a class that is no template [wrong-template]
+template_starts.lev:15:17: error: nobody says which types this class has here, so put 'main' into a class that is no template [wrong-template]

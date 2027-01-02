@@ -1,1 +1,1 @@
-override_nothing.lev:25:26: error: there is no 'virtual' function 'getAre' that this could replace
+override_nothing.lev:25:26: error: there is no 'virtual' function 'getAre' that this could replace [wrong-override]

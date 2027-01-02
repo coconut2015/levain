@@ -1,1 +1,1 @@
-inherit_share.lev:33:19: error: this copies an object, so write 'copy (...)'
+inherit_share.lev:33:19: error: this copies an object, so write 'copy (...)' [missing-copy]

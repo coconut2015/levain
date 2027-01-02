@@ -1,1 +1,1 @@
-src/Main.lev:9:63: error: 'lists:Pick.isOther' is not public
+src/Main.lev:9:63: error: 'lists:Pick.isOther' is not public [not-public]

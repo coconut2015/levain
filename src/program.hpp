@@ -521,15 +521,17 @@ namespace levain
         std::string path;
         int line;
         int column;
+        const char* name; // the same for all mistakes of a kind, also if the message gets better
         std::string message;
         const Instance* instance = nullptr; // the types that it is about, if it is in a template
+        std::string example = ""; // values for which a check could fail, if it is not proved
     };
 
     /** A message about something in a file. */
-    Diagnostic diagnose (const Node* node, std::string message);
+    Diagnostic diagnose (const Node* node, const char* name, std::string message);
 
     /** The same, but for the code of a template it names the place there, and not its use. */
-    Diagnostic diagnoseInside (const Node* node, std::string message);
+    Diagnostic diagnoseInside (const Node* node, const char* name, std::string message);
 
     /** A full name in a form that C++ and Z3 allow in a name: bank_transfer_Limits.checkAmount. */
     std::string getId (std::string name);

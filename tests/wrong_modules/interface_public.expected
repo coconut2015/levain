@@ -1,1 +1,1 @@
-src/Shown.lev:10:17: error: 'lists:Ranked.getRank' is public, so write 'public' here too
+src/Shown.lev:10:17: error: 'lists:Ranked.getRank' is public, so write 'public' here too [wrong-override]

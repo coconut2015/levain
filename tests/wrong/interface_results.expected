@@ -1,1 +1,1 @@
-interface_results.lev:22:16: error: 'Box<int64?>' does not work: 'Item<int64?>' does not work: a value cannot be optional twice (interface_results.lev:5:5) (interface_results.lev:8:14)
+interface_results.lev:22:16: error: 'Box<int64?>' does not work: 'Item<int64?>' does not work: a value cannot be optional twice (interface_results.lev:5:5) (interface_results.lev:8:14) [impossible-type]

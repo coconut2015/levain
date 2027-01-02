@@ -1,8 +1,8 @@
-parallel_loops.lev:15:13: error: the rounds of a '@parallel' loop run at the same time, so they cannot change 'sum' from outside
-parallel_loops.lev:19:26: error: a round of a '@parallel' loop can only change its own element, so write '&' after the type of 'number'
-parallel_loops.lev:25:13: error: the rounds of a '@parallel' loop have no order, so it has no 'invariant'
-parallel_loops.lev:33:13: error: the other rounds of a '@parallel' loop run at the same time, so none can end the loop
-parallel_loops.lev:39:13: error: the other rounds of a '@parallel' loop run at the same time, so none can return
-parallel_loops.lev:47:17: error: the rounds of a '@parallel' loop run at the same time, so they cannot change 'numbers' from outside
-parallel_loops.lev:51:10: error: '@parallel' stands before a loop through the elements of an array
-parallel_loops.lev:56:10: error: '@parallel' stands before a loop through the elements of an array
+parallel_loops.lev:15:13: error: the rounds of a '@parallel' loop run at the same time, so they cannot change 'sum' from outside [parallel-loop]
+parallel_loops.lev:19:26: error: a round of a '@parallel' loop can only change its own element, so write '&' after the type of 'number' [parallel-loop]
+parallel_loops.lev:25:13: error: the rounds of a '@parallel' loop have no order, so it has no 'invariant' [parallel-loop]
+parallel_loops.lev:33:13: error: the other rounds of a '@parallel' loop run at the same time, so none can end the loop [wrong-jump]
+parallel_loops.lev:39:13: error: the other rounds of a '@parallel' loop run at the same time, so none can return [wrong-jump]
+parallel_loops.lev:47:17: error: the rounds of a '@parallel' loop run at the same time, so they cannot change 'numbers' from outside [parallel-loop]
+parallel_loops.lev:51:10: error: '@parallel' stands before a loop through the elements of an array [wrong-annotation]
+parallel_loops.lev:56:10: error: '@parallel' stands before a loop through the elements of an array [wrong-annotation]

@@ -1,7 +1,7 @@
-singleton_values.lev:9:27: error: 'Log' is a singleton, so only the 'return' of its 'getInstance' makes one; use 'Log.getInstance ()'
-singleton_values.lev:10:24: error: 'Log' is a singleton, so only the 'return' of its 'getInstance' makes one; use 'Log.getInstance ()'
-singleton_values.lev:18:34: error: 'Log' is a singleton, and this would hold a second one; use 'Log.getInstance ()' where you need it
-singleton_values.lev:19:42: error: 'Log' is a singleton, and this would hold a second one; use 'Log.getInstance ()' where you need it
-singleton_values.lev:20:15: error: 'Log' is a singleton, and this would hold a second one; use 'Log.getInstance ()' where you need it
-singleton_values.lev:21:15: error: 'Log' is a singleton, and this would hold a second one; use 'Log.getInstance ()' where you need it
-singleton_values.lev:23:28: error: 'Log' is a singleton, so there is no second one; copy what you need of it
+singleton_values.lev:9:27: error: 'Log' is a singleton, so only the 'return' of its 'getInstance' makes one; use 'Log.getInstance ()' [wrong-singleton]
+singleton_values.lev:10:24: error: 'Log' is a singleton, so only the 'return' of its 'getInstance' makes one; use 'Log.getInstance ()' [wrong-singleton]
+singleton_values.lev:18:34: error: 'Log' is a singleton, and this would hold a second one; use 'Log.getInstance ()' where you need it [wrong-singleton]
+singleton_values.lev:19:42: error: 'Log' is a singleton, and this would hold a second one; use 'Log.getInstance ()' where you need it [wrong-singleton]
+singleton_values.lev:20:15: error: 'Log' is a singleton, and this would hold a second one; use 'Log.getInstance ()' where you need it [wrong-singleton]
+singleton_values.lev:21:15: error: 'Log' is a singleton, and this would hold a second one; use 'Log.getInstance ()' where you need it [wrong-singleton]
+singleton_values.lev:23:28: error: 'Log' is a singleton, so there is no second one; copy what you need of it [cannot-copy]

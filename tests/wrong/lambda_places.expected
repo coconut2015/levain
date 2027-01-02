@@ -1,2 +1,2 @@
-lambda_places.lev:4:56: error: a function that others can replace takes no function, since nobody knows which ones it gets
-lambda_places.lev:13:50: error: nobody gives this function any arguments, so nothing says what its types are
+lambda_places.lev:4:56: error: a function that others can replace takes no function, since nobody knows which ones it gets [wrong-override]
+lambda_places.lev:13:50: error: nobody gives this function any arguments, so nothing says what its types are [wrong-template]

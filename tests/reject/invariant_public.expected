@@ -1,1 +1,1 @@
-invariant_public.lev:5:12: error: nothing goes in front of 'invariant'
+invariant_public.lev:5:12: error: nothing goes in front of 'invariant' [wrong-syntax]

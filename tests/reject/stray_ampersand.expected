@@ -1,1 +1,1 @@
-stray_ampersand.lev:5:29: error: unexpected '&'; it stands in front of what a call can change, and after the type of a result, a field or the element of a loop
+stray_ampersand.lev:5:29: error: unexpected '&'; it stands in front of what a call can change, and after the type of a result, a field or the element of a loop [wrong-syntax]

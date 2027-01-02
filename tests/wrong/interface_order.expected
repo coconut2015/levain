@@ -1,3 +1,3 @@
-interface_order.lev:15:17: error: 'Item.getSize' is public, so write 'public' here too
-interface_order.lev:32:14: error: 'Base.isOk' requires something that 'Free.isOk' does not say
-interface_order.lev:47:20: error: 'Free.isOk' and 'Limited.isOk' are the same function here, and one of them requires something that the other does not say
+interface_order.lev:15:17: error: 'Item.getSize' is public, so write 'public' here too [wrong-override]
+interface_order.lev:32:14: error: 'Base.isOk' requires something that 'Free.isOk' does not say [wrong-override]
+interface_order.lev:47:20: error: 'Free.isOk' and 'Limited.isOk' are the same function here, and one of them requires something that the other does not say [wrong-override]

@@ -1,6 +1,6 @@
-invariant_conditions.lev:35:34: error: the functions of 'Base' can change 'width' and do not know this invariant, so it has to be there
-invariant_conditions.lev:54:27: error: expected bool, but this is int64
-invariant_conditions.lev:56:20: error: 'Other' has no field named 'missing'
-invariant_conditions.lev:48:15: error: an invariant is what the functions of the object rely on, so it can only read the fields of 'this'
-invariant_conditions.lev:50:29: error: an invariant is what the functions of the object rely on, so it can only read the fields of 'this'
-invariant_conditions.lev:52:20: error: 'base' refers to somebody else's object, which can change at any time, so no invariant can be about it
+invariant_conditions.lev:35:34: error: the functions of 'Base' can change 'width' and do not know this invariant, so it has to be there [wrong-contract]
+invariant_conditions.lev:54:27: error: expected bool, but this is int64 [wrong-type]
+invariant_conditions.lev:56:20: error: 'Other' has no field named 'missing' [unknown-name]
+invariant_conditions.lev:48:15: error: an invariant is what the functions of the object rely on, so it can only read the fields of 'this' [wrong-contract]
+invariant_conditions.lev:50:29: error: an invariant is what the functions of the object rely on, so it can only read the fields of 'this' [wrong-contract]
+invariant_conditions.lev:52:20: error: 'base' refers to somebody else's object, which can change at any time, so no invariant can be about it [wrong-contract]

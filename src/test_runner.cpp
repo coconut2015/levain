@@ -132,8 +132,9 @@ namespace levain
         {
         public:
             Runner (std::vector<Test>& tests, const fs::path& executable, const fs::path& directory,
-                    const Schedules& schedules)
+                    const Schedules& schedules, bool isQuiet)
                 : m_tests (tests)
+                , m_isQuiet (isQuiet)
                 , m_executable (executable.string ())
                 , m_directory (directory)
                 , m_schedules (schedules)
@@ -228,6 +229,7 @@ namespace levain
             };
 
             std::vector<Test>& m_tests;
+            bool m_isQuiet;
             std::string m_executable;
             fs::path m_directory;
             Schedules m_schedules;
@@ -403,6 +405,10 @@ namespace levain
             void
             show (const Test& test) const
             {
+                if (m_isQuiet)
+                {
+                    return;
+                }
                 const std::string& name = test.function->name;
                 if (!test.function->skipReason.empty ())
                 {
@@ -616,7 +622,8 @@ namespace levain
 
     int
     runTests (std::vector<Test>& tests, const fs::path& executable, const fs::path& directory,
-              const std::string& name, const std::string& command, const Schedules& schedules)
+              const std::string& name, const std::string& command, const Schedules& schedules,
+              bool isQuiet)
     {
         stoppedBy = 0;
         SignalCatcher interrupt (SIGINT);
@@ -624,9 +631,10 @@ namespace levain
         SignalCatcher terminate (SIGTERM);
         SignalCatcher hangUp (SIGHUP);
         SignalCatcher closedPipe (SIGPIPE); // as after 'levain test | head'
-        if (!Runner (tests, executable, directory, schedules).run ())
+        if (!Runner (tests, executable, directory, schedules, isQuiet).run ())
         {
-            std::cout << name << ": stopped before all tests were done" << std::endl;
+            (isQuiet ? std::cerr : std::cout)
+                << name << ": stopped before all tests were done" << std::endl;
             return 128 + stoppedBy;
         }
         std::size_t failed = 0;
@@ -635,6 +643,10 @@ namespace levain
         {
             failed += !test.failure.empty ();
             skipped += !test.function->skipReason.empty ();
+        }
+        if (isQuiet)
+        {
+            return stoppedBy != 0 ? 128 + stoppedBy : failed == 0 ? 0 : 1;
         }
         std::size_t count = tests.size () - skipped;
         std::cout << name << ": " << count - failed << " of " << count << " tests passed";

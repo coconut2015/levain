@@ -1,1 +1,1 @@
-box_allocation.lev:25:31: error: this allocates memory, which is not allowed here
+box_allocation.lev:25:31: error: this allocates memory, which is not allowed here [broken-promise]

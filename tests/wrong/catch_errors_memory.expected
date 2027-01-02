@@ -1,1 +1,1 @@
-catch_errors_memory.lev:12:28: error: this allocates memory, which is not allowed here
+catch_errors_memory.lev:12:28: error: this allocates memory, which is not allowed here [broken-promise]

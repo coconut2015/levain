@@ -1,1 +1,1 @@
-interface_singletons.lev:46:51: error: this is a part of 'Global.getInstance ()', which 'Main.look' also changes by itself
+interface_singletons.lev:46:51: error: this is a part of 'Global.getInstance ()', which 'Main.look' also changes by itself [still-used]

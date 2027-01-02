@@ -1,4 +1,4 @@
-exception_private_fields.lev:19:30: error: 'system:Exception.message' is not public; use 'getMessage ()'
-exception_private_fields.lev:23:26: error: 'system:Error.message' is not public; use 'getMessage ()'
-exception_private_fields.lev:23:41: error: 'system:Error.file' is not public; use 'getFile ()'
-exception_private_fields.lev:23:53: error: 'system:Error.line' is not public; use 'getLine ()'
+exception_private_fields.lev:19:30: error: 'system:Exception.message' is not public; use 'getMessage ()' [not-public]
+exception_private_fields.lev:23:26: error: 'system:Error.message' is not public; use 'getMessage ()' [not-public]
+exception_private_fields.lev:23:41: error: 'system:Error.file' is not public; use 'getFile ()' [not-public]
+exception_private_fields.lev:23:53: error: 'system:Error.line' is not public; use 'getLine ()' [not-public]

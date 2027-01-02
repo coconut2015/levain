@@ -1,1 +1,1 @@
-assign_to_sum.lev:5:23: error: only a variable, a field or an element can be assigned to
+assign_to_sum.lev:5:23: error: only a variable, a field or an element can be assigned to [wrong-syntax]

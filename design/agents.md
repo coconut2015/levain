@@ -1,6 +1,6 @@
 # Tools for agents
 
-**Status: steps 1 and 2 are built.** The user has decided that Levain gets these, and that the first three come after
+**Status: steps 1 to 3 are built.** The user has decided that Levain gets these, and that the first three come after
 [threads.md](threads.md) and before the library. How each one looks is a proposal.
 
 AI writes Levain, so the compiler is a tool of an agent before it is one of a person. An agent knows little about a new language,
@@ -15,7 +15,7 @@ the compiler infers which exceptions there are, and proves contracts.
    short, and names the topics of the guide for the rest. Its examples are tests, so it cannot get old.
 2. **Built: `levain guide`**, which works without a network. Without a topic it fits on one screen. `levain guide tasks` and the like have
    one topic each. The texts are in the compiler, so they are always for its own version.
-3. **`--json`** for `check`, `test` and `query`. Each message has its file, line and column, its text, and **a name that stays the
+3. **Built: `--json`** for `check`, `test` and `query`. Each message has its file, line and column, its text, and **a name that stays the
    same**, such as `missing-const`, also if the text gets better. What is not proved is there too, with what the prover
    knew. `levain guide` explains each name.
 
@@ -55,8 +55,9 @@ the compiler infers which exceptions there are, and proves contracts.
   The tests run each program in them.
 - **They are files next to the skill file**, since an agent often has no compiler yet. `levain guide` shows the same files. So everything that
   an agent needs to begin works without it, also how to build it.
+- **A name of a message stands for a kind of mistake** and not for one text, so that about 70 explain them all. The normal output has them
+  too, at the end of the line. The page `messages.md` of the guide explains each, and a test compares it with the compiler.
 
 ## Open
 
-- Which names the messages get, and whether they are in the documentation from the first version on
 - How long a check may take after a change of one line. It is measured first, on a large module

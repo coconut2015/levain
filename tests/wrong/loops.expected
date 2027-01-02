@@ -1,7 +1,7 @@
-loops.lev:6:20: error: the elements are int64, and not int32
-loops.lev:10:34: error: this loop needs an array or an object with the interface 'Iterable', and this is String
-loops.lev:14:27: error: expected bool, but this is int64
-loops.lev:17:44: error: the elements are int64, and not uint64
-loops.lev:18:37: error: this counts integers, and not float64
-loops.lev:19:60: error: expected uint8, but this is int64; convert it with 'uint8 (...)'
-loops.lev:20:47: error: expected int64, but this is String
+loops.lev:6:20: error: the elements are int64, and not int32 [wrong-type]
+loops.lev:10:34: error: this loop needs an array or an object with the interface 'Iterable', and this is String [wrong-loop]
+loops.lev:14:27: error: expected bool, but this is int64 [wrong-type]
+loops.lev:17:44: error: the elements are int64, and not uint64 [wrong-type]
+loops.lev:18:37: error: this counts integers, and not float64 [wrong-loop]
+loops.lev:19:60: error: expected uint8, but this is int64; convert it with 'uint8 (...)' [wrong-type]
+loops.lev:20:47: error: expected int64, but this is String [wrong-type]

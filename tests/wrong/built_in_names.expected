@@ -1,3 +1,3 @@
-built_in_names.lev:39:39: error: 'array (...)' has a meaning in the language already, so a function needs another name
-built_in_names.lev:4:77: error: 'copy (...)' has a meaning in the language already, so a function needs another name
-built_in_names.lev:9:44: error: 'print (...)' has a meaning in the language already, so a function needs another name
+built_in_names.lev:39:39: error: 'array (...)' has a meaning in the language already, so a function needs another name [wrong-name]
+built_in_names.lev:4:77: error: 'copy (...)' has a meaning in the language already, so a function needs another name [wrong-name]
+built_in_names.lev:9:44: error: 'print (...)' has a meaning in the language already, so a function needs another name [wrong-name]

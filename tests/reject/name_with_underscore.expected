@@ -1,1 +1,1 @@
-name_with_underscore.lev:5:21: error: 'max_value' is not a name in Levain; write 'maxBalance' for variables and functions, 'MaxBalance' for classes and 'MAX_BALANCE' for constants
+name_with_underscore.lev:5:21: error: 'max_value' is not a name in Levain; write 'maxBalance' for variables and functions, 'MaxBalance' for classes and 'MAX_BALANCE' for constants [wrong-name]

@@ -1,5 +1,5 @@
-context_links_lost.lev:45:32: error: a link stays in its context, and this place can be there for longer; outside of '@context (...)', only variables for links or arrays of them can have one, if they are declared after the context
-context_links_lost.lev:53:43: error: this is a link of 'office.shop' and only leads to objects there, so it cannot be in 'shop'
-context_links_lost.lev:54:47: error: this is a link of 'office.shop' and only leads to objects there, so it cannot be in 'shop'
-context_links_lost.lev:36:23: error: a link stays in its context, and this place can be there for longer; outside of '@context (...)', only variables for links or arrays of them can have one, if they are declared after the context
-context_links_lost.lev:41:42: error: a link stays in its context, and this place can be there for longer; outside of '@context (...)', only variables for links or arrays of them can have one, if they are declared after the context
+context_links_lost.lev:45:32: error: a link stays in its context, and this place can be there for longer; outside of '@context (...)', only variables for links or arrays of them can have one, if they are declared after the context [lives-longer]
+context_links_lost.lev:53:43: error: this is a link of 'office.shop' and only leads to objects there, so it cannot be in 'shop' [lives-longer]
+context_links_lost.lev:54:47: error: this is a link of 'office.shop' and only leads to objects there, so it cannot be in 'shop' [lives-longer]
+context_links_lost.lev:36:23: error: a link stays in its context, and this place can be there for longer; outside of '@context (...)', only variables for links or arrays of them can have one, if they are declared after the context [lives-longer]
+context_links_lost.lev:41:42: error: a link stays in its context, and this place can be there for longer; outside of '@context (...)', only variables for links or arrays of them can have one, if they are declared after the context [lives-longer]

@@ -1,3 +1,3 @@
-exception_order.lev:15:39: error: this allows every exception, so leave it out
-exception_order.lev:29:22: error: 'NoMoneyException' is already caught above, since it inherits from 'BankException'
-exception_order.lev:39:22: error: 'BankException' is already caught above, since it inherits from 'system:Exception'
+exception_order.lev:15:39: error: this allows every exception, so leave it out [wrong-contract]
+exception_order.lev:29:22: error: 'NoMoneyException' is already caught above, since it inherits from 'BankException' [never-thrown]
+exception_order.lev:39:22: error: 'BankException' is already caught above, since it inherits from 'system:Exception' [never-thrown]

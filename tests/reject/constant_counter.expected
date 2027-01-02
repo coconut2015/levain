@@ -1,1 +1,1 @@
-constant_counter.lev:5:28: error: unexpected '=', expecting 'in'; what a loop counts with changes, so it is not 'const'
+constant_counter.lev:5:28: error: unexpected '=', expecting 'in'; what a loop counts with changes, so it is not 'const' [wrong-syntax]

@@ -1,1 +1,1 @@
-interface_mark_template.lev:29:35: error: 'Once<int64>' does not work: 'hasNext' is a function of the interface 'system:Iterator<int64>', so write '@overrides' on the line before it (interface_mark_template.lev:12:16)
+interface_mark_template.lev:29:35: error: 'Once<int64>' does not work: 'hasNext' is a function of the interface 'system:Iterator<int64>', so write '@overrides' on the line before it (interface_mark_template.lev:12:16) [wrong-override]

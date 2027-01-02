@@ -1,4 +1,4 @@
-cannot_change.lev:6:9: error: 'a' cannot change, since it is 'const'
-cannot_change.lev:7:11: error: 'n' cannot change, since it is 'const'
-cannot_change.lev:8:9: error: 'values' cannot change, since it is 'const'
-cannot_change.lev:11:13: error: 'value' cannot change, since it is 'const'
+cannot_change.lev:6:9: error: 'a' cannot change, since it is 'const' [cannot-change]
+cannot_change.lev:7:11: error: 'n' cannot change, since it is 'const' [cannot-change]
+cannot_change.lev:8:9: error: 'values' cannot change, since it is 'const' [cannot-change]
+cannot_change.lev:11:13: error: 'value' cannot change, since it is 'const' [cannot-change]

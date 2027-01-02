@@ -1,2 +1,2 @@
-tasks_arguments.lev:31:37: error: 'Main.rename' can change its arguments, so give its result a name on its own line first
-tasks_arguments.lev:32:60: error: 'Main.rename' can change its arguments, so give its result a name on its own line first
+tasks_arguments.lev:31:37: error: 'Main.rename' can change its arguments, so give its result a name on its own line first [separate-line]
+tasks_arguments.lev:32:60: error: 'Main.rename' can change its arguments, so give its result a name on its own line first [separate-line]

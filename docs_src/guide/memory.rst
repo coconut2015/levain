@@ -56,7 +56,7 @@ Without ``copy``, the compiler finds the mistake:
 
 .. code-block:: text
 
-   example.lev:14:21: error: this value is released at the end of its context, before 'outer'; use 'copy' to keep it
+   example.lev:14:21: error: this value is released at the end of its context, before 'outer'; use 'copy' to keep it [lives-longer]
 
 **A copy is always made where the value goes**, however many blocks are in between:
 
@@ -107,7 +107,7 @@ Without ``copy``, this is an error:
 
 .. code-block:: text
 
-   example.lev:65:23: error: 'Box.setTitle' keeps this in 'box', which is there for longer; use 'copy'
+   example.lev:65:23: error: 'Box.setTitle' keeps this in 'box', which is there for longer; use 'copy' [lives-longer]
 
 If a function keeps the argument in several objects, or also returns it, the copy is in the context that stays for longest.
 
@@ -125,7 +125,7 @@ The new text belongs to the current context, so the object has to live there too
 
 .. code-block:: text
 
-   example.lev:66:13: error: 'Box.setDoctor' can keep memory of this context in 'box', which is there for longer; call it after the '@context' block
+   example.lev:66:13: error: 'Box.setDoctor' can keep memory of this context in 'box', which is there for longer; call it after the '@context' block [lives-longer]
 
 **An array knows its own context.** So a copy that becomes an element of it goes there, and such a function can be called in any
 block, for any object:
@@ -178,8 +178,8 @@ Without ``copy``, the compiler finds the mistake, also through other functions:
 
 .. code-block:: text
 
-   example.lev:31:43: error: this does not belong to 'shop'; use 'copy' to put it there
-   example.lev:32:30: error: this belongs to a 'Context', which can go away sooner; use 'copy' to keep it
+   example.lev:31:43: error: this does not belong to 'shop'; use 'copy' to put it there [lives-longer]
+   example.lev:32:30: error: this belongs to a 'Context', which can go away sooner; use 'copy' to keep it [lives-longer]
 
 A function that makes memory itself, such as ``setDoctor`` above, would put it into the current context. ``@context (shop)`` makes ``shop`` the
 current one for a block:

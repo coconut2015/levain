@@ -1,1 +1,1 @@
-interface_annotation.lev:2:2: error: an interface has the functions of others with a ':', as in 'interface Clickable : Releasable'
+interface_annotation.lev:2:2: error: an interface has the functions of others with a ':', as in 'interface Clickable : Releasable' [wrong-syntax]

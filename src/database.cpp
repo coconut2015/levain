@@ -17,6 +17,7 @@
 
 #include "facts.hpp"
 #include "hash.hpp"
+#include "messages.hpp"
 #include "test_runner.hpp"
 
 #include <algorithm>
@@ -1135,7 +1136,7 @@ namespace levain
                         number = m_symbols.at (findLambda (check, function));
                     }
                     add.with (check.path, std::int64_t (check.line), std::int64_t (check.column),
-                              number, check.message)
+                              number, describe (check))
                         .run ();
                 }
             }
@@ -1156,40 +1157,6 @@ namespace levain
             std::vector<std::pair<const char*, Value>> values;
             std::string text;
         };
-
-        std::string
-        quoteJson (const std::string& text)
-        {
-            std::string result = "\"";
-            for (std::size_t i = 0; i < text.size ();)
-            {
-                char c = text[i];
-                std::size_t length = getLength (text, i);
-                if (c == '"' || c == '\\')
-                {
-                    result += std::string ("\\") + c;
-                }
-                else if (c == '\n')
-                {
-                    result += "\\n";
-                }
-                else if (length == 0)
-                {
-                    result += "\\ufffd"; // no character of UTF-8
-                }
-                else if ((unsigned char)c < 32)
-                {
-                    const char* digits = "0123456789abcdef";
-                    result += std::string ("\\u00") + digits[c >> 4] + digits[c & 15];
-                }
-                else
-                {
-                    result += text.substr (i, length);
-                }
-                i += std::max (length, std::size_t (1));
-            }
-            return result + "\"";
-        }
 
         std::string
         toJson (const Value& value)

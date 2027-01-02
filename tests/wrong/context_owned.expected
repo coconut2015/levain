@@ -1,2 +1,2 @@
-context_owned.lev:15:52: error: something in this belongs to somebody outside of the new context; use 'copy' to put it there
-context_owned.lev:16:53: error: something in this belongs to somebody outside of the new context; use 'copy' to put it there
+context_owned.lev:15:52: error: something in this belongs to somebody outside of the new context; use 'copy' to put it there [missing-copy]
+context_owned.lev:16:53: error: something in this belongs to somebody outside of the new context; use 'copy' to put it there [missing-copy]

@@ -66,7 +66,7 @@ template too:
 
 .. code-block:: text
 
-   main.lev:54:22: error: 'Lists.isLess<Account>' does not work: '<' does not work for Account (lists.lev:33:22)
+   main.lev:54:22: error: 'Lists.isLess<Account>' does not work: '<' does not work for Account (lists.lev:33:22) [wrong-type]
 
 **Of a template that nobody uses, only the names of the types are checked.** So a library needs tests that use its
 templates. ``levain test --coverage`` counts each line of a template once, for whatever types a test comes by.

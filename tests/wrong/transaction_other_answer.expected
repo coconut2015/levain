@@ -1,1 +1,1 @@
-transaction_other_answer.lev:25:20: error: 'text' only has a value where 't.isSuccessful ()' is known to hold
+transaction_other_answer.lev:25:20: error: 'text' only has a value where 't.isSuccessful ()' is known to hold [missing-value]

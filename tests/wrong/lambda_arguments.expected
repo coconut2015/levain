@@ -1,2 +1,2 @@
-lambda_arguments.lev:17:29: error: a lambda cannot be stored; it is only an argument for a parameter that is a function
-lambda_arguments.lev:18:21: error: 'Main.twice<Main.main.lambda2>' does not work: 'make' is a function, so it can only be called or handed on (lambda_arguments.lev:11:26)
+lambda_arguments.lev:17:29: error: a lambda cannot be stored; it is only an argument for a parameter that is a function [not-a-value]
+lambda_arguments.lev:18:21: error: 'Main.twice<Main.main.lambda2>' does not work: 'make' is a function, so it can only be called or handed on (lambda_arguments.lev:11:26) [not-a-value]

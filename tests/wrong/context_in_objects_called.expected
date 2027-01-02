@@ -1,7 +1,7 @@
-context_in_objects_called.lev:52:50: error: this does not belong to 'office.shop'; use 'copy' to put it there
-context_in_objects_called.lev:58:56: error: this belongs to 'office.spare', and not to 'office.shop'; use 'copy' to put it there
-context_in_objects_called.lev:65:20: error: this value is released at the end of its context, before the caller gets it; use 'copy' to keep it
-context_in_objects_called.lev:71:21: error: 'Shop.grow' can make memory of this context for a part of 'office.shop', which has its own; call it in a block with '@context (office.shop)'
-context_in_objects_called.lev:78:26: error: 'Shop.grow' can make memory of this context for a part of 'office.spare', which has its own; call it in a block with '@context (office.spare)'
-context_in_objects_called.lev:86:13: error: 'Office.grow' can keep memory of this context in 'office', which is there for longer; call it after the '@context' block
-context_in_objects_called.lev:92:16: error: 'Shop.grow' can make memory of this context, and 'Office.getMutableShop' does not tell to which one this belongs; do that in a function of the object
+context_in_objects_called.lev:52:50: error: this does not belong to 'office.shop'; use 'copy' to put it there [lives-longer]
+context_in_objects_called.lev:58:56: error: this belongs to 'office.spare', and not to 'office.shop'; use 'copy' to put it there [lives-longer]
+context_in_objects_called.lev:65:20: error: this value is released at the end of its context, before the caller gets it; use 'copy' to keep it [lives-longer]
+context_in_objects_called.lev:71:21: error: 'Shop.grow' can make memory of this context for a part of 'office.shop', which has its own; call it in a block with '@context (office.shop)' [wrong-context]
+context_in_objects_called.lev:78:26: error: 'Shop.grow' can make memory of this context for a part of 'office.spare', which has its own; call it in a block with '@context (office.spare)' [wrong-context]
+context_in_objects_called.lev:86:13: error: 'Office.grow' can keep memory of this context in 'office', which is there for longer; call it after the '@context' block [lives-longer]
+context_in_objects_called.lev:92:16: error: 'Shop.grow' can make memory of this context, and 'Office.getMutableShop' does not tell to which one this belongs; do that in a function of the object [wrong-context]

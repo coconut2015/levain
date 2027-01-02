@@ -1,1 +1,1 @@
-chained_assignment.lev:5:15: error: unexpected '=', expecting a new line; an assignment is a statement and has no value
+chained_assignment.lev:5:15: error: unexpected '=', expecting a new line; an assignment is a statement and has no value [wrong-syntax]

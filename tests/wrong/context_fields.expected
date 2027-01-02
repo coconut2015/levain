@@ -1,7 +1,7 @@
-context_fields.lev:18:11: error: a 'Context' in an array, a '?', a task or another 'Context', and a reference to one is not supported yet
-context_fields.lev:23:19: error: a 'Context' in an array, a '?', a task or another 'Context', and a reference to one is not supported yet
-context_fields.lev:28:20: error: a 'Context' in an array, a '?', a task or another 'Context', and a reference to one is not supported yet
-context_fields.lev:35:26: error: a 'Context' in a singleton, in something 'Releasable' or thrown, and in a class with others above or below it is not supported yet
-context_fields.lev:40:26: error: a 'Context' in a singleton, in something 'Releasable' or thrown, and in a class with others above or below it is not supported yet
-context_fields.lev:50:26: error: a 'Context' in a singleton, in something 'Releasable' or thrown, and in a class with others above or below it is not supported yet
-context_fields.lev:67:26: error: a 'Context' in a singleton, in something 'Releasable' or thrown, and in a class with others above or below it is not supported yet
+context_fields.lev:18:11: error: a 'Context' in an array, a '?', a task or another 'Context', and a reference to one is not supported yet [not-supported]
+context_fields.lev:23:19: error: a 'Context' in an array, a '?', a task or another 'Context', and a reference to one is not supported yet [not-supported]
+context_fields.lev:28:20: error: a 'Context' in an array, a '?', a task or another 'Context', and a reference to one is not supported yet [not-supported]
+context_fields.lev:35:26: error: a 'Context' in a singleton, in something 'Releasable' or thrown, and in a class with others above or below it is not supported yet [not-supported]
+context_fields.lev:40:26: error: a 'Context' in a singleton, in something 'Releasable' or thrown, and in a class with others above or below it is not supported yet [not-supported]
+context_fields.lev:50:26: error: a 'Context' in a singleton, in something 'Releasable' or thrown, and in a class with others above or below it is not supported yet [not-supported]
+context_fields.lev:67:26: error: a 'Context' in a singleton, in something 'Releasable' or thrown, and in a class with others above or below it is not supported yet [not-supported]

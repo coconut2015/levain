@@ -1,1 +1,1 @@
-inherit_reference.lev:25:11: error: a field with '&' in a class that others inherit from is not supported yet
+inherit_reference.lev:25:11: error: a field with '&' in a class that others inherit from is not supported yet [not-supported]

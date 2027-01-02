@@ -1,19 +1,19 @@
-template_constants_use.lev:76:15: error: 'Box' takes 2 arguments, not 1
-template_constants_use.lev:77:19: error: 'T' of 'Box' is a type, and this is a value
-template_constants_use.lev:78:26: error: 128 does not fit into int8
-template_constants_use.lev:79:27: error: -129 does not fit into int8
-template_constants_use.lev:80:26: error: expected int8, but this is bool
-template_constants_use.lev:47:46: error: this constant does not fit into int8
-template_constants_use.lev:48:34: error: this constant divides by zero
-template_constants_use.lev:83:31: error: a type needs this constant, and the compiler can only compute numbers with '+', '-', '*', '/' and '%' yet (template_constants_use.lev:44:35)
-template_constants_use.lev:84:26: error: there is nothing named 'MISSING'
-template_constants_use.lev:85:25: error: a type needs this constant, and the compiler can only compute numbers with '+', '-', '*', '/' and '%' yet (template_constants_use.lev:49:45)
-template_constants_use.lev:86:20: error: expected bool, but this is int64
-template_constants_use.lev:87:27: error: 'Color' has no value named 'GREEN'
-template_constants_use.lev:88:38: error: expected Paint<Color.RED>, but this is Paint<Color.BLUE>
-template_constants_use.lev:90:20: error: expected Box<int64, 3>, but this is Box<int64, 4>
-template_constants_use.lev:91:21: error: 'SIZE' of 'Main.getSize' is int64, and here it would be int8
-template_constants_use.lev:92:21: error: 'SIZE' of 'Main.read' is a value, and here it would be a type
-template_constants_use.lev:93:21: error: 'T' of 'Main.readType' is a type, and here it would be a value
-template_constants_use.lev:69:29: error: 'Box<int64, 3>' does not work: expected int64, but this is int8; convert it with 'int64 (...)' (template_constants_use.lev:19:16)
-template_constants_use.lev:89:15: error: 'Box<int64, 4>' does not work: expected int64, but this is int8; convert it with 'int64 (...)' (template_constants_use.lev:19:16)
+template_constants_use.lev:76:15: error: 'Box' takes 2 arguments, not 1 [wrong-arguments]
+template_constants_use.lev:77:19: error: 'T' of 'Box' is a type, and this is a value [wrong-template]
+template_constants_use.lev:78:26: error: 128 does not fit into int8 [number-too-large]
+template_constants_use.lev:79:27: error: -129 does not fit into int8 [number-too-large]
+template_constants_use.lev:80:26: error: expected int8, but this is bool [wrong-type]
+template_constants_use.lev:47:46: error: this constant does not fit into int8 [wrong-constant]
+template_constants_use.lev:48:34: error: this constant divides by zero [wrong-constant]
+template_constants_use.lev:83:31: error: a type needs this constant, and the compiler can only compute numbers with '+', '-', '*', '/' and '%' yet (template_constants_use.lev:44:35) [wrong-constant]
+template_constants_use.lev:84:26: error: there is nothing named 'MISSING' [unknown-name]
+template_constants_use.lev:85:25: error: a type needs this constant, and the compiler can only compute numbers with '+', '-', '*', '/' and '%' yet (template_constants_use.lev:49:45) [wrong-constant]
+template_constants_use.lev:86:20: error: expected bool, but this is int64 [wrong-type]
+template_constants_use.lev:87:27: error: 'Color' has no value named 'GREEN' [unknown-name]
+template_constants_use.lev:88:38: error: expected Paint<Color.RED>, but this is Paint<Color.BLUE> [wrong-type]
+template_constants_use.lev:90:20: error: expected Box<int64, 3>, but this is Box<int64, 4> [wrong-type]
+template_constants_use.lev:91:21: error: 'SIZE' of 'Main.getSize' is int64, and here it would be int8 [wrong-template]
+template_constants_use.lev:92:21: error: 'SIZE' of 'Main.read' is a value, and here it would be a type [wrong-template]
+template_constants_use.lev:93:21: error: 'T' of 'Main.readType' is a type, and here it would be a value [wrong-template]
+template_constants_use.lev:69:29: error: 'Box<int64, 3>' does not work: expected int64, but this is int8; convert it with 'int64 (...)' (template_constants_use.lev:19:16) [wrong-type]
+template_constants_use.lev:89:15: error: 'Box<int64, 4>' does not work: expected int64, but this is int8; convert it with 'int64 (...)' (template_constants_use.lev:19:16) [wrong-type]

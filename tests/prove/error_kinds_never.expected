@@ -1,6 +1,6 @@
-error_kinds_never.lev:20:15: error: 'Main.sum' could stop with an error: line 24, not proved: the result of '+' fits into int64
-error_kinds_never.lev:56:15: error: 'Main.inCall' could stop with an error: line 60, not proved: 'Main.half' requires number % 2 == 0
-error_kinds_never.lev:93:15: error: 'Main.circle' could stop with an error: line 88, not proved: this 'check' holds
-error_kinds_never.lev:124:15: error: 'Main.open' could stop with an error: 'Shape.draw' can be replaced, and does not say 'never errors'
-error_kinds_never.lev:143:15: error: 'Main.memory' could stop with an error: line 147, not proved: there is such an element
-error_kinds_never.lev:156:15: error: 'Main.nested' could stop with an error: line 166, not proved: there is such an element
+error_kinds_never.lev:20:15: error: 'Main.sum' could stop with an error: line 24, not proved: the result of '+' fits into int64 [broken-promise]
+error_kinds_never.lev:56:15: error: 'Main.inCall' could stop with an error: line 60, not proved: 'Main.half' requires number % 2 == 0 [broken-promise]
+error_kinds_never.lev:93:15: error: 'Main.circle' could stop with an error: line 88, not proved: this 'check' holds [broken-promise]
+error_kinds_never.lev:124:15: error: 'Main.open' could stop with an error: 'Shape.draw' can be replaced, and does not say 'never errors' [broken-promise]
+error_kinds_never.lev:143:15: error: 'Main.memory' could stop with an error: line 147, not proved: there is such an element [broken-promise]
+error_kinds_never.lev:156:15: error: 'Main.nested' could stop with an error: line 166, not proved: there is such an element [broken-promise]

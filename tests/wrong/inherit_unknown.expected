@@ -1,1 +1,1 @@
-inherit_unknown.lev:23:16: error: there is no class named 'Shap'
+inherit_unknown.lev:23:16: error: there is no class named 'Shap' [unknown-name]

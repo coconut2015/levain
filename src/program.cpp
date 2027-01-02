@@ -88,18 +88,23 @@ namespace levain
     }
 
     Diagnostic
-    diagnoseInside (const Node* node, std::string message)
+    diagnoseInside (const Node* node, const char* name, std::string message)
     {
         if (node->instance != nullptr)
         {
             message += "\n    (in '" + node->instance->symbol->name + "')";
         }
-        return Diagnostic{node->tree->getPath (), node->lexeme.line, node->lexeme.column,
-                          std::move (message), node->instance};
+        return Diagnostic{node->tree->getPath (),
+                          node->lexeme.line,
+                          node->lexeme.column,
+                          name,
+                          std::move (message),
+                          node->instance,
+                          ""};
     }
 
     Diagnostic
-    diagnose (const Node* node, std::string message)
+    diagnose (const Node* node, const char* name, std::string message)
     {
         // a 'synchronized' block has a variable that nobody wrote, for the context of what somebody
         // named
@@ -115,20 +120,20 @@ namespace levain
             if (source->owner != nullptr && source->owner->isInterface)
             {
                 // a class that breaks what its interface says
-                return diagnose (node->instance->use, message + " (from '" + source->name + "', " +
-                                                          node->tree->getPath () + ":" +
-                                                          std::to_string (node->lexeme.line) + ":" +
-                                                          std::to_string (node->lexeme.column) +
-                                                          ")");
+                return diagnose (node->instance->use, name,
+                                 message + " (from '" + source->name + "', " +
+                                     node->tree->getPath () + ":" +
+                                     std::to_string (node->lexeme.line) + ":" +
+                                     std::to_string (node->lexeme.column) + ")");
             }
             // the template can be right, and only does not work with these types
-            return diagnose (node->instance->use, "'" + node->instance->symbol->name +
-                                                      "' does not work: " + message + " (" +
-                                                      node->tree->getPath () + ":" +
-                                                      std::to_string (node->lexeme.line) + ":" +
-                                                      std::to_string (node->lexeme.column) + ")");
+            return diagnose (node->instance->use, name,
+                             "'" + node->instance->symbol->name + "' does not work: " + message +
+                                 " (" + node->tree->getPath () + ":" +
+                                 std::to_string (node->lexeme.line) + ":" +
+                                 std::to_string (node->lexeme.column) + ")");
         }
-        return Diagnostic{node->tree->getPath (), node->lexeme.line, node->lexeme.column,
+        return Diagnostic{node->tree->getPath (), node->lexeme.line, node->lexeme.column, name,
                           std::move (message)};
     }
 

@@ -1,23 +1,23 @@
-characters.lev:8:28: error: expected char, but this is uint8
-characters.lev:9:18: error: these have different types, char and int64
-characters.lev:10:18: error: '<' is only for numbers; 'uint32 (...)' is the number of a character
-characters.lev:11:20: error: '<' is only for numbers; 'uint32 (...)' is the number of a character
-characters.lev:12:27: error: 'é' has several bytes in UTF-8, so it does not fit into uint8
-characters.lev:13:30: error: expected int64, but this is char
-characters.lev:14:28: error: 'é' has several bytes in UTF-8, so it does not fit into uint8
-characters.lev:15:22: error: only the number of a character converts to char, and this is char
-characters.lev:16:22: error: only the number of a character converts to char, and this is float64
-characters.lev:17:22: error: only the number of a character converts to char, and this is String
-characters.lev:18:16: error: nothing converts to bool
-characters.lev:19:21: error: 'char' has no function named 'truncate'
-characters.lev:20:21: error: 'truncate' needs an integer
-characters.lev:21:18: error: these have different types, char and int64
-characters.lev:22:18: error: these have different types, char and String
-characters.lev:23:20: error: these have different types, char and int64
-characters.lev:24:16: error: '-' needs a signed number, and this is char
-characters.lev:25:21: error: 'String' has no function named 'characterAt'
-characters.lev:26:21: error: 'chars' takes 0 arguments, not 1
-characters.lev:27:21: error: String has no 'charLength'
-characters.lev:32:18: error: this 'switch' has the same 'case' already
-characters.lev:34:18: error: expected char, but this is int64
-characters.lev:40:11: error: '+=' needs a number, and this is char
+characters.lev:8:28: error: expected char, but this is uint8 [wrong-type]
+characters.lev:9:18: error: these have different types, char and int64 [wrong-type]
+characters.lev:10:18: error: '<' is only for numbers; 'uint32 (...)' is the number of a character [wrong-type]
+characters.lev:11:20: error: '<' is only for numbers; 'uint32 (...)' is the number of a character [wrong-type]
+characters.lev:12:27: error: 'é' has several bytes in UTF-8, so it does not fit into uint8 [number-too-large]
+characters.lev:13:30: error: expected int64, but this is char [wrong-type]
+characters.lev:14:28: error: 'é' has several bytes in UTF-8, so it does not fit into uint8 [number-too-large]
+characters.lev:15:22: error: only the number of a character converts to char, and this is char [wrong-type]
+characters.lev:16:22: error: only the number of a character converts to char, and this is float64 [wrong-type]
+characters.lev:17:22: error: only the number of a character converts to char, and this is String [wrong-type]
+characters.lev:18:16: error: nothing converts to bool [wrong-type]
+characters.lev:19:21: error: 'char' has no function named 'truncate' [unknown-name]
+characters.lev:20:21: error: 'truncate' needs an integer [wrong-type]
+characters.lev:21:18: error: these have different types, char and int64 [wrong-type]
+characters.lev:22:18: error: these have different types, char and String [wrong-type]
+characters.lev:23:20: error: these have different types, char and int64 [wrong-type]
+characters.lev:24:16: error: '-' needs a signed number, and this is char [wrong-type]
+characters.lev:25:21: error: 'String' has no function named 'characterAt' [unknown-name]
+characters.lev:26:21: error: 'chars' takes 0 arguments, not 1 [wrong-arguments]
+characters.lev:27:21: error: String has no 'charLength' [unknown-name]
+characters.lev:32:18: error: this 'switch' has the same 'case' already [wrong-switch]
+characters.lev:34:18: error: expected char, but this is int64 [wrong-type]
+characters.lev:40:11: error: '+=' needs a number, and this is char [wrong-type]
