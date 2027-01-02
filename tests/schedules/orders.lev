@@ -1,0 +1,250 @@
+import system:Atomic
+import system:Duration
+import system:MessageQueue
+import system:PublishedContext
+import system:Releasable
+import system:SharedContext
+import system:Task
+import system:TimeoutException
+
+class Account
+{
+    int64 balance
+}
+
+class Prices
+{
+    int64 low
+    int64 high
+}
+
+/// Each of these is right in most orders, and wrong in some.
+class SometimesTest
+{
+    /// Another task can change the balance between the two blocks.
+    static void addLate (const SharedContext<Account> shared)
+    {
+        int64 balance = 0
+        synchronized (const Account account in shared)
+        {
+            balance = account.balance
+        }
+        synchronized (Account account in shared)
+        {
+            account.balance = balance + 1
+        }
+    }
+
+    @test
+    static void losesMoney ()
+    {
+        const SharedContext<Account> shared = SharedContext<Account> (Account (0))
+        tasks
+        {
+            start SometimesTest.addLate (shared)
+            start SometimesTest.addLate (shared)
+        }
+        synchronized (const Account account in shared)
+        {
+            check (account.balance == 2)
+        }
+    }
+
+    static void count (const Atomic<int64> number)
+    {
+        const int64 before = number.get ()
+        number.set (before + 1)
+    }
+
+    @test
+    static void losesCount ()
+    {
+        const Atomic<int64> number = Atomic<int64> (0)
+        tasks
+        {
+            start SometimesTest.count (number)
+            start SometimesTest.count (number)
+        }
+        const int64 sum = number.get ()
+        check (sum == 2)
+    }
+
+    /// With one fork each, both wait for the other one.
+    static void eat (const MessageQueue<int64> forks)
+    {
+        const int64 left = forks.receive ()
+        const int64 right = forks.receive ()
+        forks.send (left)
+        forks.send (right)
+    }
+
+    @test
+    static void starves ()
+    {
+        const MessageQueue<int64> forks = MessageQueue<int64> (max: 2)
+        forks.send (1)
+        forks.send (2)
+        tasks
+        {
+            const Task<void> first = start SometimesTest.eat (forks)
+            const Task<void> second = start SometimesTest.eat (forks)
+            first.get ()
+            second.get ()
+        }
+    }
+
+    static void raise (const PublishedContext<Prices> shared)
+    {
+        synchronized (Prices prices in shared)
+        {
+            prices.low = 10
+            prices.high = 20
+        }
+    }
+
+    /// The two blocks can have different versions.
+    @test
+    static void readsTwoVersions ()
+    {
+        const PublishedContext<Prices> shared = PublishedContext<Prices> (Prices (low: 1, high: 2))
+        tasks
+        {
+            start SometimesTest.raise (shared)
+            int64 low = 0
+            synchronized (const Prices prices in shared)
+            {
+                low = prices.low
+            }
+            synchronized (const Prices prices in shared)
+            {
+                check (prices.high == 2 * low)
+            }
+        }
+    }
+}
+
+/// While one task makes it, another one can go on, and waits for it.
+@singleton
+class Counter
+{
+    const Atomic<int64> number
+
+    static const Counter& getInstance ()
+    {
+        const Atomic<int64> number = Atomic<int64> (0)
+        number.add (1)
+        number.add (1)
+        const int64 value = number.get ()
+        return Counter (Atomic<int64> (value))
+    }
+}
+
+/// These are right in each order.
+class AlwaysTest
+{
+    static void add (const SharedContext<Account> shared)
+    {
+        synchronized (Account account in shared)
+        {
+            ++account.balance
+        }
+    }
+
+    @test
+    static void keepsMoney ()
+    {
+        const SharedContext<Account> shared = SharedContext<Account> (Account (0))
+        tasks
+        {
+            start AlwaysTest.add (shared)
+            start AlwaysTest.add (shared)
+            synchronized (const Account account in shared)
+                when account.balance == 2
+            {
+                print ("both have added")
+            }
+        }
+    }
+
+    static void addOne ()
+    {
+        const Counter counter = Counter.getInstance ()
+        counter.number.add (1)
+    }
+
+    @test
+    static void makesOneCounter ()
+    {
+        tasks
+        {
+            start AlwaysTest.addOne ()
+            start AlwaysTest.addOne ()
+            start AlwaysTest.addOne ()
+        }
+        const Counter counter = Counter.getInstance ()
+        const int64 sum = counter.number.get ()
+        check (sum == 5)
+    }
+
+    /// Nobody has to wait for an hour, since the time goes on when all tasks wait.
+    @test (throws: TimeoutException)
+    static void waitsForAnHour ()
+    {
+        const MessageQueue<int64> numbers = MessageQueue<int64> (max: 1)
+        tasks within Duration.seconds (3600)
+        {
+            const int64 number = numbers.receive ()
+            print (number)
+        }
+    }
+
+    /// It has no tasks, so it runs once.
+    @test
+    static void addsNumbers ()
+    {
+        check (1 + 1 == 2)
+    }
+}
+
+/// Its end has a task, so each test that makes it has several orders, and no other one.
+@singleton
+class Worker : Releasable
+{
+    bool isOver
+
+    static const Worker& getInstance ()
+    {
+        return Worker (isOver: false)
+    }
+
+    void work () const
+    {
+        print ("works")
+    }
+
+    @overrides
+    const bool isReleased () const
+    {
+        return this.isOver
+    }
+
+    @overrides
+    void release ()
+    {
+        tasks
+        {
+            start AlwaysTest.addOne ()
+        }
+        this.isOver = true
+    }
+}
+
+class WorkerTest
+{
+    @test
+    static void waitsAtTheEnd ()
+    {
+        const Worker worker = Worker.getInstance ()
+        worker.work ()
+    }
+}

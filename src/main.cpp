@@ -26,9 +26,12 @@
 #include "trace.hpp"
 
 #include <algorithm>
+#include <cctype>
+#include <charconv>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <filesystem>
 #include <fstream>
@@ -72,6 +75,8 @@ namespace
         "tests:\n"
         "  --only <name>    run only a test, or those of a class or directory; can be repeated\n"
         "  --report <file>  write the results as JUnit XML\n"
+        "  --schedules <count>     run each test with its tasks in so many orders\n"
+        "  --schedule <number>     run the tests in the order with this number, to repeat it\n"
         "  --coverage       list what no test reaches\n"
         "  --coverage-file <file>  write what the tests reach in the format of LCOV\n"
         "  --covers <place>        list the tests that reach a function, a class or a line,\n"
@@ -103,6 +108,7 @@ namespace
         std::string output;
         std::string report;
         std::vector<std::string> only;
+        levain::Schedules schedules;
         bool hasCoverage = false;
         std::string coverageFile;
         std::vector<std::string> covers;
@@ -123,7 +129,17 @@ namespace
     hasTestOptions (const Options& options)
     {
         return !options.report.empty () || !options.only.empty () || options.hasCoverage ||
-               !options.coverageFile.empty () || !options.covers.empty ();
+               !options.coverageFile.empty () || !options.covers.empty () ||
+               options.schedules.count != 0;
+    }
+
+    /** Reads a number without a sign. Returns whether it is one. */
+    bool
+    readNumber (const std::string& word, std::uint64_t& number)
+    {
+        const char* end = word.data () + word.size ();
+        const auto [last, error] = std::from_chars (word.data (), end, number);
+        return error == std::errc () && last == end;
     }
 
     /** Reads the command line. Returns whether it makes sense. */
@@ -144,6 +160,22 @@ namespace
             {
                 ++i;
                 options.only.push_back (argv[i]);
+            }
+            else if ((word == "--schedules" || word == "--schedule") && i + 1 < argc)
+            {
+                ++i;
+                const bool isOne = word == "--schedule";
+                std::uint64_t& number = isOne ? options.schedules.first : options.schedules.count;
+                // only one of the two, and only once
+                if (options.schedules.count != 0 || !readNumber (argv[i], number) ||
+                    (!isOne && (number == 0 || number > 1000000)))
+                {
+                    return false;
+                }
+                if (isOne)
+                {
+                    options.schedules.count = 1;
+                }
             }
             else if (word == "--coverage")
             {
@@ -553,6 +585,24 @@ namespace
                                 options.isRelease);
     }
 
+    /** A path as somebody would write it in a command, so mostly as it is. */
+    std::string
+    quoteForShell (const std::string& path)
+    {
+        const bool isPlain = std::all_of (path.begin (), path.end (), [] (unsigned char c)
+                                          { return std::isalnum (c) || std::strchr ("/._-", c); });
+        if (isPlain)
+        {
+            return path;
+        }
+        std::string result = "'";
+        for (const char c : path)
+        {
+            result += c == '\'' ? "'\\''" : std::string (1, c);
+        }
+        return result + "'";
+    }
+
     /** Compiles and runs the tests. Returns 0 if none failed. */
     int
     test (levain::Program& program, const Sources& sources, const Options& options)
@@ -604,7 +654,12 @@ namespace
         {
             return status;
         }
-        status = levain::runTests (tests, executable, directory.path, sources.name);
+        const std::string command =
+            std::string ("levain test") +
+            (options.path.empty () ? "" : " " + quoteForShell (options.path)) +
+            (options.hasProofs ? "" : " --no-proof") + (options.isRelease ? " --release" : "");
+        status = levain::runTests (tests, executable, directory.path, sources.name, command,
+                                   options.schedules);
         if (!options.report.empty () && status < 128)
         {
             levain::writeReport (tests, options.report, sources.name);

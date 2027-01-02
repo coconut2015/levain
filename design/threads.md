@@ -495,7 +495,9 @@ Each step that brings a new way to wait also makes it a place where a task can s
    `Context` can have without links, and for a `Context` itself. When all tasks wait, the program ends without a `catch` or a `finally`, since both could wait again. A `Releasable` as a message comes with files: it can have texts in the memory of the sender, which can be gone before somebody receives it, so it is open how it gets memory of its own.
 4. `@parallel`. **Built**, with at most 16 parts, each of which is a task. Cheaper tasks (step 7) make it worth it for shorter loops too.
 5. `Atomic`, `ReadWriteContext` and `PublishedContext` (**built**)
-6. Tests with chosen orders
+6. Tests with chosen orders. **Built.** One thread runs at a time, and hands its turn on before each step that others can see.
+   A third of the numbers gives each step to anybody, a third lets a task go on for a while, and a third
+   has ranks, so that one task can be far behind the others. Time is a number, which goes on when all wait. `--schedules 100` uses the numbers 1 to 100, so each run finds the same.
 7. Cheap tasks with `epoll` and `kqueue`, together with files and the network
 
 ## Decisions

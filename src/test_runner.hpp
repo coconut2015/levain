@@ -18,7 +18,9 @@
 
 #include "program.hpp"
 
+#include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -32,13 +34,22 @@ namespace levain
         const Symbol* function = nullptr;
         std::size_t position = 0; // which test it is for the executable
         bool isProved = false;    // it could only fail for want of memory
+        bool canWait = false;     // so its tasks can go on in several orders
 
         // after it ran
         std::string failure; // nothing if it passed
         std::string output;  // all that it wrote
+        std::optional<std::uint64_t> schedule; // the number of the order in which it failed
         double seconds = 0;
         /** Where it came by: functions, and the numbers of places in them. */
         std::set<std::pair<std::string, int>> reached;
+    };
+
+    /** The orders of tasks in which each test runs, as numbers. Without any, nobody chooses one. */
+    struct Schedules
+    {
+        std::uint64_t first = 1;
+        std::uint64_t count = 0;
     };
 
     /** Whether a name such as 'Safe' or 'Safe.put' means a function, maybe among others. */
@@ -63,14 +74,17 @@ namespace levain
 
     /**
      * Runs each test in a process of its own, several at once, and writes what comes out in the
-     * order of the tests.
+     * order of the tests. With several orders of tasks, a test fails with the first one that fails.
      *
      * @param   directory
      *          for the output of the tests, and for where they come by if the program tells it
+     * @param   command
+     *          what runs these tests again, for one that failed in some order
      * @return  0 if none failed, or 128 and the signal that stopped them
      */
     int runTests (std::vector<Test>& tests, const std::filesystem::path& executable,
-                  const std::filesystem::path& directory, const std::string& name);
+                  const std::filesystem::path& directory, const std::string& name,
+                  const std::string& command, const Schedules& schedules);
 
     /** Writes what came out as the XML of JUnit, which tools for continuous integration read. */
     void writeReport (const std::vector<Test>& tests, const std::filesystem::path& path,

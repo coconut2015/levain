@@ -7,6 +7,7 @@
 #   prove/   is given to the prover, which tells what it cannot prove
 #   facts/   shows what the callers of each function know about it
 #   test_files/ has tests, some of which fail
+#   schedules/  has tests whose tasks go on in many orders, and some fail in one of them
 #   coverage/   has tests that do not reach everything
 #   system_run/ and system_prove/ are like run/ and prove/, with the classes in system/ as a part of
 #               the module 'system'
@@ -19,6 +20,7 @@ set (docs_command run --no-proof --debug)
 set (prove_command check --proof)
 set (facts_command facts --proof)
 set (test_files_command test --proof)
+set (schedules_command test --proof --schedules 100)
 set (coverage_command test --proof --coverage)
 set (system_run_command run --no-proof --debug)
 set (system_prove_command check --proof)
@@ -37,7 +39,7 @@ function (add_golden_test name kind file)
     set_tests_properties (${name} PROPERTIES TIMEOUT 200)
 endfunction ()
 
-foreach (kind accept reject wrong run docs prove facts test_files coverage system_run system_prove)
+foreach (kind accept reject wrong run docs prove facts test_files schedules coverage system_run system_prove)
     file (GLOB sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${kind}/*.lev")
     foreach (source ${sources})
         get_filename_component (name "${source}" NAME_WE)
@@ -215,6 +217,15 @@ target_compile_options (read_write_order PRIVATE -fsanitize=thread)
 target_link_libraries (read_write_order PRIVATE cookmem::cookmem Threads::Threads -fsanitize=thread)
 target_include_directories (read_write_order PRIVATE "${PROJECT_SOURCE_DIR}/runtime")
 add_test (NAME runtime/read_write_order COMMAND read_write_order)
+
+# threads that take turns, in each of the three ways to choose the next one
+add_executable (turns runtime/turns.cpp)
+target_compile_options (turns PRIVATE -fsanitize=undefined -fno-sanitize-recover=undefined)
+target_link_libraries (turns PRIVATE cookmem::cookmem Threads::Threads -fsanitize=undefined)
+target_include_directories (turns PRIVATE "${PROJECT_SOURCE_DIR}/runtime")
+foreach (number 3 4 5)
+    add_test (NAME runtime/turns_${number} COMMAND turns ${number})
+endforeach ()
 
 # what tasks that fail leave behind, which a program of Levain cannot see
 add_executable (tasks_memory runtime/tasks_memory.cpp)
