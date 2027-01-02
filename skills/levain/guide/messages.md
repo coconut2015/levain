@@ -22,7 +22,7 @@ text in the error output and no JSON.
 - **name-taken**: Something else has this name here, maybe further out. Choose another one.
 - **wrong-name**: Classes are `MaxBalance`, variables and functions `maxBalance`, constants `MAX_BALANCE`. Exceptions end in `Exception`, and a
   file has the name of its class.
-- **wrong-type**: A value of another type is needed. Nothing is converted silently, so write `int64 (count)`.
+- **wrong-type**: A value of another type is needed, or a type of another kind, as in `Atomic<String>`. Nothing is converted silently, so write `int64 (count)`.
 - **impossible-type**: There is no such type, such as an object that contains itself, or an array with a fixed length that is too long.
 - **not-a-value**: A type, a function or a lambda is where a value has to be.
 - **may-be-null**: A `T?` can be `null`. Compare it with `null` first, or write `value != null and ...`.

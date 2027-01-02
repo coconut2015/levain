@@ -2137,7 +2137,7 @@ namespace levain
                 {
                     if (!types.front ()->is (TypeKind::Class))
                     {
-                        fail (node, "wrong-context",
+                        fail (node, "wrong-type",
                               "a link leads to an object of a class, and not to " +
                                   types.front ()->name);
                     }
@@ -2154,7 +2154,7 @@ namespace levain
                 if (found->name == std::string (SYSTEM_MODULE) + ":" + ATOMIC_NAME &&
                     !types.front ()->is (TypeKind::Int) && types.front () != m_bool)
                 {
-                    fail (node, "wrong-context",
+                    fail (node, "wrong-type",
                           "an 'Atomic' is for a whole number or a 'bool', and not for " +
                               types.front ()->name + "; a 'SharedContext' can have the rest");
                 }
@@ -2947,7 +2947,7 @@ namespace levain
                     const Type* type = infer (argument, nullptr);
                     if (!isContextType (type))
                     {
-                        fail (argument, "wrong-context",
+                        fail (argument, "wrong-type",
                               "'@context (" + describePlace (argument) +
                                   ")' needs a variable with a 'Context', and this is " +
                                   type->name);
@@ -10289,7 +10289,7 @@ namespace levain
                 const Type* declared = resolveType (written);
                 if (declared != context && declared != content)
                 {
-                    fail (written, "wrong-context",
+                    fail (written, "wrong-type",
                           "expected " + content->name + " or " + context->name + ", but this is " +
                               declared->name);
                 }
@@ -12510,7 +12510,7 @@ namespace levain
                 const Type* type = infer (context, nullptr);
                 if (!isContextType (type))
                 {
-                    fail (context, "wrong-context",
+                    fail (context, "wrong-type",
                           name + " takes a 'Context', and this is " + type->name);
                 }
                 m_known.insert (context);
