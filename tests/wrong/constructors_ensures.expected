@@ -1,3 +1,3 @@
 constructors_ensures.lev:45:9: error: this calls 'Shape.getArea', which others can replace, and a class that inherits from 'Shape' has not set its own fields yet [wrong-constructor]
 constructors_ensures.lev:46:9: error: this calls 'Shape.getArea', which others can replace, and a class that inherits from 'Shape' has not set its own fields yet [wrong-constructor]
-constructors_ensures.lev:47:9: error: this calls 'Named.getNumber', which others can replace, and a class that inherits from 'Shape' has not set its own fields yet [wrong-constructor]
+constructors_ensures.lev:47:9: error: this calls 'Shape.getNumber', which others can replace, and a class that inherits from 'Shape' has not set its own fields yet [wrong-constructor]

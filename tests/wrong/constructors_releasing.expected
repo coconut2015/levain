@@ -1,0 +1,2 @@
+constructors_releasing.lev:8:5: error: a constructor here, since releasing a 'Resource' needs 'Resource.finish', which has no body, is not supported yet [not-supported]
+constructors_releasing.lev:44:5: error: a constructor here, since releasing a 'Stream' needs 'Stream.release', which has no body, is not supported yet [not-supported]

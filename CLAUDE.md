@@ -60,7 +60,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   `lv::fill` makes a copy for each element (`lv::duplicate`). So `rows[i].append (x)` changes nothing else. A new way to put something into an array has to keep that.
 - **A constructor is a static function that returns the object** (`src/constructors.cpp`, right after the parser). Each field is a variable with a `_` at its end until all have a value, and then
   they are moved into the new object (`Node::isMovedOut`), which is the variable `this`. So nothing after that knows objects that are not finished. The part of the base class is an
-  object of its own, whose fields are moved out (`takeFromBase`). Therefore functions without a body have one in C++, which nobody can call.
+  object of its own, whose fields are moved out (`takeFromBase`). Therefore functions without a body have one in C++, which nobody can call: `requireNoVirtual` and `requireRelease` see to that.
+  If that part is `Releasable`, it is handed over as a whole (`getHandedOver`), since otherwise its `release` would run at the end of the constructor.
 - **An object of a class with `virtual` functions has one owner that can change it**, and is never cut off. In C++ it
   is in an `lv::Box`, and a parameter is a reference to the object itself.
 - **For a function that others can replace, only what is written counts.** Its facts say that it can do all that its

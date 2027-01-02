@@ -203,6 +203,7 @@ namespace levain
                     for (const Symbol* function : m_program.functions)
                     {
                         requireNoVirtual (function);
+                        attempt ([&] { requireRelease (function); });
                     }
                 }
                 if (m_program.diagnostics.empty ())
@@ -5947,6 +5948,10 @@ namespace levain
             void
             takeOver (const Node* value, const Node* call)
             {
+                if (value->kind == NodeKind::Member && value->isMovedOut)
+                {
+                    return; // the whole part of the base class is handed over
+                }
                 if (getRoot (value) == nullptr)
                 {
                     fail (value, "wrong-release",
@@ -12507,6 +12512,45 @@ namespace levain
                 }
             }
 
+            /**
+             * If something fails, a part that only a base class has made is released. So its
+             * 'release' cannot need what only the class that inherits from it has.
+             */
+            void
+            requireRelease (const Symbol* constructor)
+            {
+                if (!constructor->node->isConstructor)
+                {
+                    return;
+                }
+                for (const Symbol* owner : {constructor->owner, constructor->owner->base})
+                {
+                    if (owner == nullptr || owner->release == nullptr)
+                    {
+                        continue;
+                    }
+                    auto asked = owner;
+                    while (asked->members.count (std::string (IS_RELEASED_NAME)) == 0)
+                    {
+                        asked = asked->base;
+                    }
+                    for (const Symbol* function :
+                         {owner->release, asked->members.at (std::string (IS_RELEASED_NAME))})
+                    {
+                        std::set<const Symbol*> seen{function};
+                        const Symbol* found = function->isAbstract
+                                                  ? function
+                                                  : findVirtual (function->node, owner, seen, true);
+                        if (found != nullptr)
+                        {
+                            unsupported (constructor->node,
+                                         "a constructor here, since releasing a '" + owner->name +
+                                             "' needs '" + found->name + "', which has no body,");
+                        }
+                    }
+                }
+            }
+
             static bool
             hasVirtual (const Symbol* owner)
             {
@@ -12515,9 +12559,26 @@ namespace levain
                        (owner->base != nullptr && hasVirtual (owner->base));
             }
 
+            /** What runs for an object of exactly this class if a function is called. */
+            static const Symbol*
+            findOwn (const Symbol* owner, const Symbol* called)
+            {
+                const std::string name (called->node->lexeme.text);
+                for (; owner != nullptr; owner = owner->base)
+                {
+                    auto found = owner->members.find (name);
+                    if (found != owner->members.end ())
+                    {
+                        return found->second;
+                    }
+                }
+                return called;
+            }
+
             /** A function that objects of a class can replace, and that is called from here. */
             static const Symbol*
-            findVirtual (const Node* node, const Symbol* owner, std::set<const Symbol*>& seen)
+            findVirtual (const Node* node, const Symbol* owner, std::set<const Symbol*>& seen,
+                         bool isOnlyAbstract = false)
             {
                 const Symbol* called = getCalled (node);
                 if (called != nullptr && called->kind == SymbolKind::Function)
@@ -12526,11 +12587,17 @@ namespace levain
                         (called->isVirtual || called->owner->isInterface) &&
                         isA (owner, called->owner))
                     {
-                        return called;
+                        const Symbol* own = findOwn (owner, called);
+                        if (!isOnlyAbstract || own->isAbstract)
+                        {
+                            return own;
+                        }
+                        called = own;
                     }
                     if (called->node != nullptr && seen.insert (called).second)
                     {
-                        if (const Symbol* found = findVirtual (called->node, owner, seen))
+                        if (const Symbol* found =
+                                findVirtual (called->node, owner, seen, isOnlyAbstract))
                         {
                             return found;
                         }
@@ -12538,7 +12605,7 @@ namespace levain
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    if (const Symbol* found = findVirtual (child, owner, seen))
+                    if (const Symbol* found = findVirtual (child, owner, seen, isOnlyAbstract))
                     {
                         return found;
                     }
@@ -12592,7 +12659,10 @@ namespace levain
                     }
                     return;
                 }
-                Node* rest = name->next;
+                Node* rest = std::exchange (name->next, nullptr);
+                name->symbol = find (name->lexeme.text);
+                name->type = name->symbol->type;
+                node->declaredType = name;
                 node->firstChild->next = nullptr;
                 node->lastChild = node->firstChild;
                 for (const Symbol* field : symbol->base->fields)

@@ -1,0 +1,79 @@
+// There is no memory for the rest of an object, so the part of the base class is released.
+import system:OutOfMemoryError
+import system:Releasable
+
+class Resource : Releasable
+{
+    const String name
+    bool isOpen
+
+    Resource (const String name)
+    {
+        this.name = String.concat (name, "!")
+        this.isOpen = true
+    }
+
+    virtual const int64 getSize () const = 0
+        never throws
+
+    @overrides
+    const bool isReleased () const
+        never throws
+    {
+        return not this.isOpen
+    }
+
+    @overrides
+    void release ()
+    {
+        if (this.isOpen)
+        {
+            print ("release", this.name)
+            this.isOpen = false
+        }
+    }
+}
+
+class File : Resource
+{
+    const int64[] bytes
+
+    File (const int64 size) : Resource ("file")
+    {
+        this.bytes = array (size, 0)
+    }
+
+    override const int64 getSize () const
+        never throws
+    {
+        return this.bytes.length
+    }
+}
+
+class Main
+{
+    static const int64 open (const int64 size)
+    {
+        @context (limit: 64KB)
+        {
+            const File file = File (size)
+            return file.getSize ()
+        }
+    }
+
+    static void main ()
+    {
+        for (const int64 size in [10, 1000000])
+        {
+            try
+            {
+                const int64 opened = Main.open (size)
+                print (opened)
+            }
+            catch (const OutOfMemoryError error)
+            {
+                print (error.getName ())
+            }
+        }
+    }
+}
