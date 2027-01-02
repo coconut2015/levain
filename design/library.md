@@ -289,7 +289,18 @@ TLS inherit from `IOException`, since nothing else can come out of these functio
 | `FileChannel` | An open file that is read and written at any position |
 | `DirectoryStream` | The files in a large directory, one after the other |
 | `BufferedReader`, `BufferedWriter` | Lines and texts in UTF-8 |
-| `Console` | Reads what somebody types. `print` stays as it is |
+| `Console` | Reads what somebody types, and writes what `print` cannot: `write`, `writeError` |
+
+**Decided: `print` stays as it is, in no class, and `Console` has the rest.** `print` takes any number of values of different types, which no Levain function can, and the compiler knows it for contracts.
+
+| | |
+|---|---|
+| `print (...)` | A line to the normal output |
+| `Console.write (text)` | The same output, without a new line at the end |
+| `Console.writeError (text)` | A line to the error output |
+
+Both functions of `Console` take one text and follow the rules of `print`: what they write is there at once, they are no place where a task stops, and no contract can call them. A program whose results
+another program reads needs `writeError`, to keep its messages apart from them.
 
 **Decided: files follow the design of Java**, in its newer form with `Path` and `Files` (`java.nio.file`), and with its names. C# names files with a text, and has the functions in `File`, `FileInfo` and `FileStream`. There is no class `File`: in
 Java it is an old one that only has a name, and everywhere else it is an open file.
@@ -657,5 +668,6 @@ All of these were decided by the user:
 - **Wrapped libraries come from the system**, with its updates, and not in an exact version, but for SQLite. OpenSSL has to be 3.0 or later.
 - **Encryption** has no old methods and no way to turn off a check.
 - HTTP is written in Levain.
+- **`print` belongs to no class.** `Console.write` writes without a new line, and `Console.writeError` to the error output.
 - **A log line is written at once**, and in the background if a program asks for it.
 - **A small demonstration comes midway**: our own `regex`, tested against TRE. The large one comes after the library.
