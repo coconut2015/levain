@@ -1,0 +1,18 @@
+// made by CMake from skills/levain/guide
+#pragma once
+
+#include <string_view>
+
+namespace levain
+{
+    /** A page of 'levain guide', in Markdown. */
+    struct GuidePage
+    {
+        std::string_view topic;
+        std::string_view text;
+    };
+
+    /** All pages. The first one is there without a topic. */
+    constexpr GuidePage GUIDE_PAGES[] = {
+@GUIDE_PAGES@    };
+}

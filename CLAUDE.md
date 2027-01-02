@@ -28,6 +28,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/test_runner.cpp` | Runs the tests, several at once, and writes what comes out |
 | `src/database.cpp` | What `levain query` knows, in SQLite, and its answers. Also the kept proofs |
 | `src/trace.cpp` | Names and lines for the traces that a program writes as positions (`LEVAIN_TRACE`) |
+| `skills/levain/` | How an agent works with Levain, and the pages of the guide. They are for agents without a compiler too, and `levain guide` shows the same. A change of the language goes in here too. `tests/guide.py` runs each program. A new page goes into `CMakeLists.txt` and the list in `overview.md`. |
 | `src/coverage.cpp` | What the tests reach. The emitter chooses the places. |
 | `docs_src/levain_lexer.py` | Colors for the documentation. A new word of the language goes in here too. |
 | `runtime/levain_runtime.hpp` | What the generated C++ needs, on CookMem |

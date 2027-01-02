@@ -17,6 +17,7 @@
 #include "coverage.hpp"
 #include "database.hpp"
 #include "facts.hpp"
+#include "guide_pages.hpp"
 #include "hash.hpp"
 #include "module.hpp"
 #include "parser.hpp"
@@ -56,6 +57,7 @@ namespace
         "  emit        print the program as C++\n"
         "  facts       print what callers know about each function\n"
         "  parse       print the syntax tree\n"
+        "  guide       explain the language, or one topic such as tasks\n"
         "  query       answer a question about the module\n"
         "  add         add another module to what this one uses\n"
         "  update      use another version of a module from Git\n"
@@ -263,6 +265,13 @@ namespace
         {
             return false;
         }
+        if (!words.empty () && words[0] == "guide")
+        {
+            options.command = words[0];
+            options.path = words.size () > 1 ? words[1] : "overview";
+            return words.size () <= 2 && !options.hasBuildOptions && !options.isJson &&
+                   !options.isStrict && !options.hasProofOption && !hasTestOptions (options);
+        }
         if (!words.empty () && words[0] == "query")
         {
             options.command = words[0];
@@ -321,6 +330,27 @@ namespace
 
         std::filesystem::path path;
     };
+
+    /** Writes a page of the guide, which is for the version of this compiler. */
+    int
+    showGuide (const std::string& topic)
+    {
+        for (const levain::GuidePage& page : levain::GUIDE_PAGES)
+        {
+            if (page.topic == topic)
+            {
+                std::cout << page.text;
+                return 0;
+            }
+        }
+        std::cerr << "levain: error: the guide has no topic '" << topic << "', but:";
+        for (const levain::GuidePage& page : levain::GUIDE_PAGES)
+        {
+            std::cerr << ' ' << page.topic;
+        }
+        std::cerr << '\n';
+        return 1;
+    }
 
     int
     report (const std::vector<levain::Diagnostic>& diagnostics)
@@ -1257,6 +1287,10 @@ main (int argc, char* argv[])
     }
     try
     {
+        if (options.command == "guide")
+        {
+            return showGuide (options.path);
+        }
         if (options.command == "add" || options.command == "update")
         {
             return changeDependencies (options);
