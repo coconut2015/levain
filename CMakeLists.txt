@@ -72,6 +72,17 @@ foreach (name overview mistakes syntax types contracts exceptions memory generic
     set_property (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
                   skills/levain/guide/${name}.md)
 endforeach ()
+# the examples too, by the names of their files
+file (READ skills/levain/examples/README.md page)
+string (APPEND GUIDE_PAGES "        {\"examples\", R\"levain(${page})levain\"},\n")
+set_property (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS skills/levain/examples/README.md)
+file (GLOB examples CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/skills/levain/examples/*.lev")
+foreach (example ${examples})
+    get_filename_component (name "${example}" NAME)
+    file (READ "${example}" page)
+    string (APPEND GUIDE_PAGES "        {\"${name}\", R\"levain(${page})levain\"},\n")
+    set_property (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${example}")
+endforeach ()
 configure_file (src/guide_pages.hpp.in generated/guide_pages.hpp @ONLY)
 target_include_directories (levain PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 

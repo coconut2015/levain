@@ -1,6 +1,7 @@
 # Examples
 
 Each file is a whole program. `levain run <file>` runs it, or `levain test <file>` if it only has tests. The tests of Levain run all of them.
+The compiler has them too: `levain guide calculator.lev` shows one.
 
 | Program | Read it for |
 |---|---|

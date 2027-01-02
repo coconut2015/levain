@@ -1,4 +1,4 @@
-// made by CMake from skills/levain/guide
+// made by CMake from skills/levain/guide and skills/levain/examples
 #pragma once
 
 #include <string_view>

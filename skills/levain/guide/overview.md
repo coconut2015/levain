@@ -60,6 +60,7 @@ Ada has 70
 ## Examples
 
 [examples](../examples/README.md) has whole programs, and says which one to read for what. Look there before you write something similar.
+`levain guide examples` shows the same list.
 
 ## Topics
 
