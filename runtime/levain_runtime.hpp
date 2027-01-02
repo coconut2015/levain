@@ -6397,14 +6397,16 @@ namespace lv
         return code;
     }
 
-    /** Runs 'main', and gives the exit code of the program. */
+    /** Runs 'main', and gives the exit code of the program. Says whether that is one of its own. */
     template <class Main>
     int
-    runMain (Main main, bool isTest)
+    runMain (Main main, bool isTest, bool& hasEnded)
     {
         try
         {
-            return main ();
+            const int code = main ();
+            hasEnded = true;
+            return code;
         }
         catch (const ExpectedException&)
         {
@@ -6467,8 +6469,9 @@ namespace lv
         globalPointer () = &global;
         Context context;
         currentPointer () = &context;
-        int code = runMain (main, isTest);
+        bool hasEnded = false;
+        int code = runMain (main, isTest, hasEnded);
         int releasing = Releasers::releaseAll<Expected> ();
-        return code == 0 ? releasing : code;
+        return hasEnded && releasing != 0 ? releasing : code; // what failed first counts
     }
 }

@@ -56,6 +56,60 @@ output=$(LEVAIN_TRACE=errors "$levain" run --no-proof show.lev -- "it's" -o)
 expect "with traces" "200 it's 4 4
 -o 2 2" "$? $output"
 
+# many small ones, which are too long for one word of a shell
+many=$(seq 100000 130000)
+output=$("$levain" run --no-proof show.lev -- $many 2>&1 | tail -2)
+expect "many arguments" "130000 6 6
+show.lev:3: error: the exit code of a program is a number from 0 to 255" "$output"
+
+# what goes wrong after 'main' is not lost, whatever it returns
+cat > after.lev <<'END'
+import system:Releasable
+
+@singleton
+class Log : Releasable
+{
+    bool isOpen
+
+    static Log& getInstance ()
+    {
+        return Log (isOpen: true)
+    }
+
+    void open ()
+    {
+        this.isOpen = true
+    }
+
+    @overrides
+    const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    @overrides
+    void release ()
+    {
+        check (false)
+        this.isOpen = false
+    }
+}
+
+class Main
+{
+    static const int32 main (const String[] arguments)
+    {
+        Log.getInstance ().open ()
+        return 42
+    }
+}
+END
+output=$("$levain" run --no-proof after.lev 2>&1)
+expect "an error after 'main'" "1 after.lev:27: error: this does not hold: check (false)" "$? $output"
+sed -i.old 's/check (false)/print ("released")/' after.lev
+output=$("$levain" run --no-proof after.lev 2>&1)
+expect "no error after 'main'" "42 released" "$? $output"
+
 "$levain" check show.lev -- x >/dev/null 2>&1 && expect "only run has arguments" 1 0
 "$levain" -- run show.lev >/dev/null 2>&1 && expect "the command comes first" 1 0
 exit 0

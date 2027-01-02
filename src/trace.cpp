@@ -349,20 +349,37 @@ namespace levain
         return out.str ();
     }
 
+    namespace
+    {
+        /** Gives names to the traces in the error output of a program, until it ends. */
+        void
+        writeTraces (int input)
+        {
+            TraceWriter writer (std::cerr, "");
+            char buffer[4096];
+            for (;;)
+            {
+                ssize_t count = read (input, buffer, sizeof (buffer));
+                if (count > 0)
+                {
+                    writer.add (std::string (buffer, std::size_t (count)));
+                }
+                else if (count == 0 || errno != EINTR)
+                {
+                    break;
+                }
+            }
+            close (input);
+            writer.finish ();
+        }
+    }
+
     int
     runTraced (const fs::path& program, const std::vector<std::string>& arguments)
     {
-        if (getSetting ("LEVAIN_TRACE", "").empty ())
-        {
-            std::string command = quote (program.string ());
-            for (const std::string& argument : arguments)
-            {
-                command += " " + quote (argument);
-            }
-            return runCommand (command);
-        }
-        int ends[2];
-        if (pipe (ends) != 0)
+        const bool hasTraces = !getSetting ("LEVAIN_TRACE", "").empty ();
+        int ends[2] = {-1, -1};
+        if (hasTraces && pipe (ends) != 0)
         {
             throw std::runtime_error ("cannot start another program");
         }
@@ -374,9 +391,12 @@ namespace levain
         }
         if (process == 0)
         {
-            dup2 (ends[1], 2);
-            close (ends[0]);
-            close (ends[1]);
+            if (hasTraces)
+            {
+                dup2 (ends[1], 2);
+                close (ends[0]);
+                close (ends[1]);
+            }
             std::vector<char*> words{const_cast<char*> (program.c_str ())};
             for (const std::string& argument : arguments)
             {
@@ -386,26 +406,14 @@ namespace levain
             execv (program.c_str (), words.data ());
             _exit (127);
         }
-        close (ends[1]);
         // the program decides what an interrupt does
         auto* interrupt = std::signal (SIGINT, SIG_IGN);
         auto* quit = std::signal (SIGQUIT, SIG_IGN);
-        TraceWriter writer (std::cerr, "");
-        char buffer[4096];
-        for (;;)
+        if (hasTraces)
         {
-            ssize_t count = read (ends[0], buffer, sizeof (buffer));
-            if (count > 0)
-            {
-                writer.add (std::string (buffer, std::size_t (count)));
-            }
-            else if (count == 0 || errno != EINTR)
-            {
-                break;
-            }
+            close (ends[1]);
+            writeTraces (ends[0]);
         }
-        close (ends[0]);
-        writer.finish ();
         int status = 0;
         while (waitpid (process, &status, 0) < 0 && errno == EINTR)
         {
