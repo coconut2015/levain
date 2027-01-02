@@ -2360,6 +2360,18 @@ namespace lv
             }
             return result;
         }
+
+        /** The same for an '@immutable' object, where the arrays in it can be the same ones. */
+        Fixed
+        shareTo (Context& context) const
+        {
+            Fixed result;
+            for (std::int64_t i = 0; i < LENGTH; ++i)
+            {
+                result.data[i] = share (context, data[i]);
+            }
+            return result;
+        }
     };
 
     /** The integers from begin up to end, for forall and exists. */
@@ -2755,12 +2767,31 @@ namespace lv
         return const_cast<Object*> (&whole);
     }
 
+    /** Whether an object is a part of others and has arrays, which a copy of these can share. */
+    template <class T, class = void> struct HasShareTo : std::false_type
+    {
+    };
+
+    template <class T>
+    struct HasShareTo<
+        T, std::void_t<decltype (std::declval<const T&> ().shareTo (std::declval<Context&> ()))>>
+        : std::true_type
+    {
+    };
+
     /** A field of an '@immutable' object for a copy of it. An array can be the same one. */
     template <class T>
     T
     share (Context& context, const T& value)
     {
-        return copy (context, value);
+        if constexpr (HasShareTo<T>::value)
+        {
+            return value.shareTo (context);
+        }
+        else
+        {
+            return copy (context, value);
+        }
     }
 
     template <class T>

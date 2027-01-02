@@ -934,14 +934,15 @@ namespace levain
                     return;
                 }
                 std::string copies;
+                std::string shared; // for a copy of an '@immutable' object that has this one
                 for (const Symbol* field : getOwnFields (symbol))
                 {
                     line (typeOf (field) + " f_" + field->name + ";");
                     std::string name = "f_" + field->name;
-                    copies += (copies.empty () ? "" : ", ") +
-                              (field->isReference     ? name
-                               : isImmutable (symbol) ? "lv::share (context, " + name + ")"
-                                                      : "lv::copy (context, " + name + ")");
+                    const std::string comma = copies.empty () ? "" : ", ";
+                    const std::string arguments = " (context, " + name + ")";
+                    copies += comma + (field->isReference ? name : "lv::copy" + arguments);
+                    shared += comma + (field->isReference ? name : "lv::share" + arguments);
                 }
                 if (isSharedType (symbol->type))
                 {
@@ -961,7 +962,9 @@ namespace levain
                     (symbol->base == nullptr || getInvariants (symbol->base).empty ()))
                 {
                     line ("bool isBroken = false;");
-                    copies += std::string (copies.empty () ? "" : ", ") + "isBroken";
+                    const std::string comma = copies.empty () ? "" : ", ";
+                    copies += comma + "isBroken";
+                    shared += comma + "isBroken";
                 }
                 if (hasOrigin (symbol))
                 {
@@ -978,10 +981,18 @@ namespace levain
                 open ();
                 line ("(void)context;");
                 // an exception only points to literals, and a copy in a context could not leave it
-                line (symbol->isException
-                          ? "return *this;"
-                          : "return S_" + getId (symbol->name) + "{" + copies + "};");
+                line (symbol->isException ? "return *this;"
+                                          : "return S_" + getId (symbol->name) + "{" +
+                                                (isImmutable (symbol) ? shared : copies) + "};");
                 close ();
+                if (!symbol->isException && !isImmutable (symbol) && holdsSlices (symbol->type))
+                {
+                    line ("");
+                    line ("S_" + getId (symbol->name) + " shareTo (lv::Context& context) const");
+                    open ();
+                    line ("return S_" + getId (symbol->name) + "{" + shared + "};");
+                    close ();
+                }
                 close (";");
             }
 

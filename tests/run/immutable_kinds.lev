@@ -41,8 +41,37 @@ class Group
     const Sized? best
 }
 
+/// Its arrays are inside of other objects.
+@immutable
+class Nested
+{
+    const Point point
+    const Point[2] both
+    const Point? maybe
+}
+
 class Main
 {
+    /// Copies need no memory for the 1000 texts that they all have.
+    static void copyNested ()
+    {
+        const String[] names = array (1000, "name")
+        const Nested nested = Nested (point: Point (x: 1, names: copy (names)), both: [Point (x: 2, names: copy (names)), Point (x: 3, names: copy (names))],
+                                      maybe: Point (x: 4, names: copy (names)))
+        const int64 before = Memory.used ()
+        Nested[] copies = []
+        for (int64 i = 0; i < 100; ++i)
+        {
+            copies.append (copy (nested))
+        }
+        print (copies[99].point.names[999], copies[99].both[1].names.length, Memory.used () - before < 200000)
+        String[] own = copy (copies[0].point.names)
+        own[0] = "other"
+        Point point = copy (copies[0].point)
+        point = Point (x: 5, names: copy (own))
+        print (own[0], point.names[0], nested.point.names[0])
+    }
+
     static Many make (const String name)
     {
         int64[max] capped = array (max: 10)
@@ -53,6 +82,7 @@ class Main
 
     static void main ()
     {
+        Main.copyNested ()
         Many one = copy (Main.make ("x"))
         const Many two = copy (one)
         const Many three = Many (few: [1, 2, 3, 4], capped: copy (two.capped), maybe: copy (two.maybe), missing: null, point: copy (two.point), points: copy (two.points), rows: copy (two.rows), inner: [copy (one), copy (two)])

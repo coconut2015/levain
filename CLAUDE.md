@@ -175,7 +175,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - **A `wait` is an `if` for each `case`** (`checkWait`), behind a call that waits and says which one it is (`memoryWaitFirst`), so nothing after the type checker knows it. `lv::Mailbox::waitForFirst` stands in the line of
   each queue at once, and wakes the next one there if it was woken for a message that it does not take.
 - **`@shared` only limits a class** (`requireShared`, and `getUnshared` in `src/program.cpp` for the reason). Nothing else relies on it yet. A new type with a lock of its own has to be known there.
-- **A `copy` of an `@immutable` object shares its arrays if they are in the same context** (`requireImmutable`, `getChanging` in `src/program.cpp`, `lv::share`, and `lv::countObject` for one in a box). That is right since nothing in it
+- **A `copy` of an `@immutable` object shares its arrays if they are in the same context** (`requireImmutable`, `getChanging` in `src/program.cpp`, `lv::share`, `shareTo` for plain objects in it, and `lv::countObject` for one in a box). That is right since nothing in it
   can change, and since a class below it has to be `@immutable` too. Everywhere else, a `copy` of an array has elements of its own. For `CountFinder`, such a copy counts as one of a text does (`holdsTexts`). A new type that can
   change although it is `const` has to be known in `getChanging`.
 - **A `Link<T>` is a counted pointer of one context** (`TypeKind::Link`), and behaves as a text nearly everywhere. But its counter is always in its context, so a `copy` of one only counts, and checks
