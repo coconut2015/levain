@@ -1,0 +1,69 @@
+// What a 'changes only' can name.
+class Limits
+{
+    int64 highest
+}
+
+class Account
+{
+    int64 balance
+    const String owner
+    Limits limits
+
+    void setBalance (const int64 balance)
+        changes only this.balance, balance
+    {
+        this.balance = balance
+    }
+
+    void rename ()
+        changes only this.owner
+    {
+        this.balance = 1
+    }
+
+    void clear ()
+        changes only this, this.balance
+    {
+        this.balance = 0
+    }
+
+    void clearTwice ()
+        changes only this.balance, this.balance
+    {
+        this.balance = 0
+    }
+
+    void raise ()
+        changes only Limits
+    {
+        this.limits.highest = 1
+    }
+
+    void fill (int64[] values)
+        changes only values.length
+    {
+        values.append (this.balance)
+        this.balance = 0
+    }
+
+    const int64 getBalance () const
+        changes only this
+    {
+        return this.balance
+    }
+
+    void guess ()
+        changes only limits
+    {
+        this.balance = 0
+    }
+}
+
+class Main
+{
+    static const int32 main (const String[] arguments)
+    {
+        return 0
+    }
+}

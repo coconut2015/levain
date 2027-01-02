@@ -1,0 +1,8 @@
+class Main
+{
+    static void fill (int64[] values)
+        modifies only values
+    {
+        values.append (1)
+    }
+}

@@ -23,6 +23,8 @@ and the body.
        for each object, except while one of its functions changes it; see :ref:`below <class-invariants>`.
    * - ``throws only E``
      - No exception but ``E`` leaves the function; see :doc:`exceptions`.
+   * - ``changes only this.x, b``
+     - Nothing else changes that a caller can see; see :ref:`below <changes-only>`.
    * - ``never throws``
      - No exception leaves the function.
    * - ``never allocates``
@@ -34,6 +36,26 @@ and the body.
      - No check in the function, or in what it calls, can fail, if the caller keeps what it
        requires, and its objects are not :ref:`broken <broken-objects>`. This needs :doc:`proofs <proofs>`. Running out of
        memory or stack is not covered.
+
+.. _changes-only:
+
+What a function changes
+-----------------------
+
+The compiler finds out by itself what a function changes, so nobody has to write it. ``changes only`` is a limit: if the function, or what it
+calls, changes anything else, that is an error. It is worth writing where a change would be a surprise, and for functions that others can
+:doc:`replace <inheritance>`, since callers only know of these what is written.
+
+.. code-block:: levain
+
+   void pay (const int64 amount, Account other)
+       changes only this.balance, other.balance, Log
+
+- It names parameters that can change, fields of these, and singletons by their class. All that is in them can change too.
+- What only the function itself has does not count, and neither does ``print``.
+- What is in a ``SharedContext``, a ``MessageQueue`` or an ``Atomic`` does not count either. Others can change that at any time, so no caller relies
+  on it.
+- An override can allow less than the function that it replaces, and not more. That also holds for fields that only its own class has.
 
 In conditions
 -------------

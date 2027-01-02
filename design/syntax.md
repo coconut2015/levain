@@ -1395,7 +1395,14 @@ An `invariant` for a function, for variables that belong together, can follow wh
 - The arguments do not contain the name of the program, as in Java.
 - A `String` is UTF-8, and the system does not promise that for an argument. Each byte that is not becomes `U+FFFD`, so that the program still starts. `Program` of the library will have the bytes.
 
-**Decided:** `changes only this.balance, other.balance` is a limit on that. It is never needed.
+**Decided:** `changes only this.balance, other.balance` is a limit on that. It is never needed. It is built, with these rules:
+
+- It names parameters that can change, fields of these, and singletons by their class, as in `changes only this, Log`. So a function that changes
+  a singleton in secret cannot keep it.
+- What is behind a lock, in a queue or an `Atomic` does not count, and neither does `print`. Others can change that at any time, so nobody could
+  rely on it. So a stream can write into a log that tasks share.
+- Callers of a function that others can replace know that nothing else changes. Each body is compared with the limits of all functions that it
+  replaces and of its interfaces.
 
 An `ensures` is about a normal return, and `ensures (throws X)` about an exception that leaves the function. A
 `catch` knows what the function ensures for its exception. Otherwise what the function can have changed before that is taken

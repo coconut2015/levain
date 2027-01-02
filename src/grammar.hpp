@@ -1367,6 +1367,58 @@ namespace levain
             return node (NodeKind::ThrowsOnly, {}, {exception});
         }
 
+        // 'changes' is a name everywhere else
+        [[cookcc::rule (contract, "NAME ONLY changed_places", args = (1, 3))]]
+        Node*
+        changesOnly (Lexeme word, Node* places)
+        {
+            if (word.text != "changes")
+            {
+                fail (word, "wrong-word",
+                      "there is no '" + std::string (word.text) + " only'; the limits are 'throws only' and 'changes only'");
+            }
+            places->lexeme = at (word);
+            return places;
+        }
+
+        [[cookcc::rule (changed_places, "changed_place")]]
+        Node*
+        firstChanged (Node* place)
+        {
+            return node (NodeKind::ChangesOnly, {}, {place});
+        }
+
+        [[cookcc::rule (changed_places, "changed_places ',' changed_place", args = (1, 3))]]
+        Node*
+        nextChanged (Node* places, Node* place)
+        {
+            return add (places, place);
+        }
+
+        // a singleton has the name of its class
+        [[cookcc::rule (changed_place, "type_name")]]
+        Node*
+        changedSingleton (Node* type)
+        {
+            return type;
+        }
+
+        [[cookcc::rule (changed_place, "THIS")]]
+        [[cookcc::rule (changed_place, "NAME")]]
+        Node*
+        changedParameter (Lexeme name)
+        {
+            return node (NodeKind::Name, name);
+        }
+
+        [[cookcc::rule (changed_place, "THIS '.' NAME", args = (1, 3))]]
+        [[cookcc::rule (changed_place, "NAME '.' NAME", args = (1, 3))]]
+        Node*
+        changedField (Lexeme object, Lexeme name)
+        {
+            return node (NodeKind::Member, name, {node (NodeKind::Name, object)});
+        }
+
         // never throws, never errors, never allocates, never network
         [[cookcc::rule (contract, "NEVER NAME", args = 2)]]
         [[cookcc::rule (contract, "NEVER THROWS", args = 2)]]

@@ -1,0 +1,126 @@
+// A 'changes only' limits what a function changes, and callers know it where others can replace it.
+import system:SharedContext
+
+@singleton
+class Counter
+{
+    int64 count
+
+    static Counter& getInstance ()
+    {
+        return Counter (0)
+    }
+
+    void increase ()
+        requires this.count < 1_000
+        ensures this.count == old (this.count) + 1
+        changes only this.count
+    {
+        this.count += 1
+    }
+}
+
+interface Source
+{
+    /// Nothing else changes, whoever does it.
+    const int64 read (int64[] buffer)
+        never throws
+        changes only this, buffer
+}
+
+class Numbers : Source
+{
+    int64 next
+
+    @overrides
+    const int64 read (int64[] buffer)
+        never throws
+    {
+        buffer.append (this.next)
+        this.next += 1
+        return this.next
+    }
+}
+
+class Total
+{
+    int64 reads
+}
+
+class Account
+{
+    int64 balance
+    String[] lines
+    const String owner
+
+    virtual void pay (const int64 amount, Account other)
+        requires amount >= 0 and amount < 1_000
+        requires this.balance < 1_000 and this.balance > -1_000
+        requires other.balance < 1_000 and other.balance > -1_000
+        never throws
+        changes only this.balance, other.balance
+    {
+        this.balance -= amount
+        other.balance += amount
+    }
+
+    virtual void note (const String line)
+        never throws
+        changes only this.lines, Counter
+    {
+        this.lines.append (line)
+        Counter.getInstance ().increase ()
+    }
+}
+
+class Shop : Account
+{
+    override void pay (const int64 amount, Account other)
+        never throws
+        changes only this.balance
+    {
+        this.balance -= amount
+    }
+}
+
+class Main
+{
+    static void readAll (Source source, int64[] buffer, const int64[] others)
+        ensures others.length == old (others.length)
+    {
+        const int64 next = source.read (&buffer)
+        print (next, buffer.length, others.length)
+    }
+
+    /// What is behind a lock does not count, since others can change that at any time.
+    static void count (const SharedContext<Total> shared, int64[] seen)
+        changes only seen
+    {
+        synchronized (Total total in shared)
+        {
+            total.reads += 1
+            seen.append (total.reads)
+        }
+    }
+
+    static const int32 main (const String[] arguments)
+    {
+        Numbers numbers = Numbers (next: 5)
+        int64[] buffer = []
+        Main.readAll (&numbers, &buffer, others: [1, 2])
+        Account account = Account (balance: 100, lines: ["new"], owner: "Ann")
+        Shop shop = Shop (balance: 5, lines: [], owner: "Bob")
+        account.pay (10, &shop)
+        shop.pay (3, &account)
+        account.note ("paid")
+        print (account.balance, account.lines.length, shop.balance, account.owner, shop.lines.length)
+        const SharedContext<Total> shared = SharedContext<Total> (Total (0))
+        Main.count (shared, &buffer)
+        print (buffer[1])
+        // it is only a word where a contract can be
+        int64 changes = Counter.getInstance ().count
+        changes += 1
+        print (changes)
+        return 0
+    }
+}

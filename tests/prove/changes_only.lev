@@ -1,0 +1,85 @@
+// After a call of a function that others can replace, all stays known that it does not change.
+interface Source
+{
+    void read (int64[] buffer, int64[] other)
+        never throws
+        changes only this, buffer
+}
+
+class Account
+{
+    int64 balance
+    int64 limit
+
+    virtual void pay (Account other)
+        never throws
+        changes only this.balance, other.balance
+    {
+        this.balance = other.balance
+        other.balance = 0
+    }
+
+    virtual void replace ()
+        never throws
+    {
+        this.balance = 0
+        this.limit = 0
+    }
+}
+
+class Closed : Account
+{
+    /// It can only change what both allow.
+    override void pay (Account other)
+        never throws
+        changes only this
+    {
+        this.balance = 7
+    }
+}
+
+class Main
+{
+    /// Proved: the limits stay as they are.
+    static void keepLimits (Account account, Account other)
+        ensures account.limit == old (account.limit)
+        ensures other.limit == old (other.limit)
+    {
+        account.pay (&other)
+    }
+
+    /// Proved: the same for a class that says less.
+    static void keepMore (Closed account, Account other)
+        ensures account.limit == old (account.limit) and other.limit == old (other.limit)
+    {
+        account.pay (&other)
+    }
+
+    /// Not proved: the balances can change.
+    static void keepBalances (Account account, Account other)
+        ensures account.balance == old (account.balance)
+        ensures other.balance == old (other.balance)
+    {
+        account.pay (&other)
+    }
+
+    /// Not proved: this one has no limit.
+    static void keepNothing (Account account)
+        ensures account.limit == old (account.limit)
+    {
+        account.replace ()
+    }
+
+    /// Proved for 'other', and not for 'buffer'.
+    static void readAll (Source source, int64[] buffer, int64[] other)
+        ensures other.length == old (other.length)
+        ensures buffer.length == old (buffer.length)
+    {
+        source.read (&buffer, &other)
+    }
+
+    static const int32 main (const String[] arguments)
+    {
+        return 0
+    }
+}

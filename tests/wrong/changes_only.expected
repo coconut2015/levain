@@ -1,0 +1,7 @@
+changes_only.lev:32:16: error: this changes 'buffer', and 'Source.read' says 'changes only this' [not-allowed-change]
+changes_only.lev:48:24: error: this changes 'this.count', and 'Account.pay' says 'changes only this.balance' [not-allowed-change]
+changes_only.lev:50:21: error: this changes 'this.amounts', and 'Account.pay' says 'changes only this.balance' [not-allowed-change]
+changes_only.lev:60:14: error: this changes 'this.balance', and 'Account.payAndCount' says 'changes only this.count' [not-allowed-change]
+changes_only.lev:60:14: error: this changes 'this.amounts', and 'Account.payAndCount' says 'changes only this.count' [not-allowed-change]
+changes_only.lev:67:28: error: this changes the singleton 'Log', and 'Account.payAndLog' says 'changes only this' [not-allowed-change]
+changes_only.lev:86:20: error: this changes 'this.moves', and 'Account.move' says 'changes only this.balance, other.balance' [not-allowed-change]

@@ -1,0 +1,96 @@
+// More changes than a 'changes only' allows.
+@singleton
+class Log
+{
+    int64 lines
+
+    static Log& getInstance ()
+    {
+        return Log (0)
+    }
+
+    void add ()
+    {
+        this.lines += 1
+    }
+}
+
+interface Source
+{
+    void read (int64[] buffer)
+        changes only this
+}
+
+class Numbers : Source
+{
+    int64 next
+
+    @overrides
+    void read (int64[] buffer)
+    {
+        this.next += 1
+        buffer.append (this.next)
+    }
+}
+
+class Account
+{
+    int64 balance
+    int64 count
+    int64[] amounts
+
+    void pay (const int64 amount)
+        changes only this.balance
+    {
+        this.balance -= amount
+        if (amount > 10)
+        {
+            this.count += 1
+        }
+        for (int64& value in this.amounts)
+        {
+            value = amount
+        }
+    }
+
+    void payAndCount (const int64 amount)
+        changes only this.count
+    {
+        this.count += 1
+        this.pay (amount)
+    }
+
+    void payAndLog (const int64 amount)
+        changes only this
+    {
+        this.pay (amount)
+        Log.getInstance ().add ()
+    }
+
+    virtual void move (Account other)
+        changes only this.balance, other.balance
+    {
+        this.balance += other.balance
+        other.balance = 0
+    }
+}
+
+class Shop : Account
+{
+    int64 moves
+
+    /// It has the limit of what it replaces.
+    override void move (Account other)
+    {
+        other.balance = 0
+        this.moves += 1
+    }
+}
+
+class Main
+{
+    static const int32 main (const String[] arguments)
+    {
+        return 0
+    }
+}
