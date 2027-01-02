@@ -123,7 +123,7 @@ class Main
 - When the last field gets its value, all fields move into the object. So do not use names for parts of them after that; get them again.
 - There is no `return`, and no second constructor. Other ways to make an object are `static` functions with a name.
 - A class with a base class calls its constructor: `Square (const int64 side) : Shape (name: "square")`. Then `this` is only for fields if others can
-  inherit from the class, or if it has an interface.
+  inherit from the class.
 - A class without a constructor is made with all of its fields by name.
 
 ## Arrays and the bytes of a text

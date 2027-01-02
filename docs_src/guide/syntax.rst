@@ -100,7 +100,7 @@ A class with a base class makes that part first, with its constructor or with al
    :end-before: // [base end]
 
 - If the base class has a constructor, each class that inherits from it needs one too.
-- In the constructor of a class that others can inherit from, or that has an interface, ``this`` is only there for its fields, and
+- In the constructor of a class that others can inherit from, ``this`` is only there for its fields, and
   ``ensures`` cannot give the new object to what is ``virtual``. A class that inherits from it
   has not set its own fields yet, so none of its functions could work.
 

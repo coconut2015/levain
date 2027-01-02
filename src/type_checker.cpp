@@ -4977,7 +4977,7 @@ namespace levain
                 {
                     written = written->firstChild->firstChild;
                 }
-                if (function->node->isConstructor && isOpen (function->type))
+                if (function->node->isConstructor && hasVirtual (function->owner))
                 {
                     attempt ([&] { requireOnlyFields (body); });
                 }
