@@ -51,8 +51,24 @@ class Same : Shape
         return this.size
     }
 
+    static const bool matches (const Same same, const int64 area)
+        never throws
+    {
+        return same.size == area
+    }
+
+    /// It only needs the area of the other one.
+    static const bool isLike (const Same same, const Shape other)
+        never throws
+    {
+        const int64 area = other.getArea ()
+        const int64 size = same.size
+        return size == area and Same.isSmall (other)
+    }
+
     Same (const Shape other, const int64 size) : Shape (1)
         requires size == other.getArea ()
+        ensures Same.matches (same: this, area: other.getArea ()) and Same.isLike (same: this, other: other)
         ensures this.size == other.getArea () and (size >= 100 or Same.isSmall (other))
     {
         this.size = size

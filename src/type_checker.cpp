@@ -12497,9 +12497,14 @@ namespace levain
                 const Node* contracts = constructor->node->firstChild->next->next->next;
                 for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
                 {
-                    const Symbol* found = node->kind == NodeKind::Ensures
-                                              ? findVirtualOfResult (node, constructor->owner)
-                                              : nullptr;
+                    Names names;
+                    addResult (node, names);
+                    std::set<std::pair<const Symbol*, Names>> seen;
+                    const Symbol* found =
+                        node->kind != NodeKind::Ensures ? nullptr
+                        : addNames (node, constructor->owner, names)
+                            ? findVirtualOf (node, constructor->owner, names, seen)
+                            : findAnyVirtual (node, constructor->owner);
                     if (found != nullptr)
                     {
                         report (
@@ -12558,45 +12563,145 @@ namespace levain
                        (owner->base != nullptr && hasVirtual (owner->base));
             }
 
-            /** Whether something uses the whole result, and not only its fields. */
+            /** Names that can stand for an object that is not complete. */
+            using Names = std::set<const Symbol*>;
+
+            /** Whether a value can have such an object in it. Its fields are complete. */
             static bool
-            usesResult (const Node* node)
+            canHold (const Node* node, const Symbol* owner, const Names& names)
             {
-                if (node->kind == NodeKind::Name)
-                {
-                    return node->lexeme.text == "result";
-                }
-                if (node->kind == NodeKind::Member && node->firstChild->kind == NodeKind::Name)
+                if (node->type != nullptr && isPlain (node->type))
                 {
                     return false;
                 }
+                const auto isObject = [&] (const Node* part)
+                {
+                    return part->kind == NodeKind::Name && names.count (part->symbol) != 0;
+                };
+                if (node->kind == NodeKind::Member && isObject (node->firstChild) &&
+                    node->firstChild->type->is (TypeKind::Class) &&
+                    isA (owner, node->firstChild->type->symbol))
+                {
+                    return false;
+                }
+                bool result = isObject (node);
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    if (usesResult (child))
-                    {
-                        return true;
-                    }
+                    result = result || canHold (child, owner, names);
                 }
-                return false;
+                return result;
             }
 
-            /** The same as findVirtual for a contract, where other objects are complete. */
-            static const Symbol*
-            findVirtualOfResult (const Node* node, const Symbol* owner)
+            /**
+             * Adds the variables that get such an object. Returns false if it goes somewhere that
+             * this does not follow.
+             */
+            static bool
+            addNames (const Node* node, const Symbol* owner, Names& names)
             {
-                if (getCalled (node) != nullptr && usesResult (node))
+                const bool isLoop = node->kind == NodeKind::For || node->kind == NodeKind::ForAll ||
+                                    node->kind == NodeKind::Exists;
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    std::set<const Symbol*> seen;
-                    return findVirtual (node, owner, seen);
+                    const bool isValue = child->kind != NodeKind::Block && child->next == nullptr;
+                    if (node->kind == NodeKind::Let && isValue && canHold (child, owner, names))
+                    {
+                        names.insert (node->symbol);
+                    }
+                    const bool isAssigned = node->kind == NodeKind::Assign && isValue;
+                    if (((isLoop && child->kind != NodeKind::Block) || isAssigned) &&
+                        canHold (child, owner, names))
+                    {
+                        return false;
+                    }
+                    if (!addNames (child, owner, names))
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            /** The same as findVirtual, but only for these names. All other objects are complete.
+             */
+            static const Symbol*
+            findVirtualOf (const Node* node, const Symbol* owner, const Names& names,
+                           std::set<std::pair<const Symbol*, Names>>& seen)
+            {
+                const Symbol* called = getCalled (node);
+                if (called != nullptr && node->kind == NodeKind::Call)
+                {
+                    Names inner;
+                    const Node* argument = node->firstChild->next;
+                    for (const Symbol* parameter : called->parameters)
+                    {
+                        if (argument == nullptr)
+                        {
+                            break;
+                        }
+                        if (canHold (argument, owner, names))
+                        {
+                            inner.insert (parameter);
+                        }
+                        argument = argument->next;
+                    }
+                    const Symbol* found = nullptr;
+                    if (!inner.empty () && (called->isVirtual || called->owner->isInterface) &&
+                        inner.count (called->parameters.front ()) != 0 &&
+                        isA (owner, called->owner))
+                    {
+                        found = findOwn (owner, called);
+                    }
+                    else if (!inner.empty () && seen.emplace (called, inner).second)
+                    {
+                        if (!isPlain (called->type))
+                        {
+                            addResult (called->node, inner); // it can be a part of an argument
+                        }
+                        std::size_t count = 0;
+                        bool isFollowed = true;
+                        while (isFollowed && count != inner.size ())
+                        {
+                            count = inner.size ();
+                            isFollowed = addNames (called->node, owner, inner);
+                        }
+                        found = isFollowed ? findVirtualOf (called->node, owner, inner, seen)
+                                           : findAnyVirtual (called->node, owner);
+                    }
+                    if (found != nullptr)
+                    {
+                        return found;
+                    }
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    if (const Symbol* found = findVirtualOfResult (child, owner))
+                    if (const Symbol* found = findVirtualOf (child, owner, names, seen))
                     {
                         return found;
                     }
                 }
                 return nullptr;
+            }
+
+            static const Symbol*
+            findAnyVirtual (const Node* node, const Symbol* owner)
+            {
+                std::set<const Symbol*> seen;
+                return findVirtual (node, owner, seen);
+            }
+
+            /** Adds the name of the result in a contract. */
+            static void
+            addResult (const Node* node, Names& names)
+            {
+                if (node->kind == NodeKind::Name && node->lexeme.text == "result")
+                {
+                    names.insert (node->symbol);
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    addResult (child, names);
+                }
             }
 
             /** What runs for an object of exactly this class if a function is called. */
