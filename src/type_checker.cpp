@@ -328,6 +328,7 @@ namespace levain
             bool m_inOld = false;
             bool m_inInvariant = false;
             bool m_inContract = false;
+            bool m_breaksNew = false; // whether a constructor changes what an invariant reads
             bool m_inFinally = false;
 
             ////////////////////////////////////////////////////////////////////
@@ -4911,6 +4912,7 @@ namespace levain
                 m_function = function;
                 m_class = function->owner;
                 m_locals.clear ();
+                m_breaksNew = false;
                 m_sharing.clear ();
                 m_blocks.assign (1, 0);
                 m_ownerBlocks.clear ();
@@ -4984,7 +4986,7 @@ namespace levain
                 }
                 bool ends = checkBlock (written, written->firstChild);
                 checkReleasing (releasing);
-                if (canBreakInvariant (function) ||
+                if (canBreakInvariant (function) || m_breaksNew ||
                     (isReleasedCheck (function) && !getInvariants (function->owner).empty ()))
                 {
                     markWholeObjects (body);
@@ -5123,12 +5125,20 @@ namespace levain
                 return false;
             }
 
-            /** Checks that only the functions of a class change what its invariants are about. */
+            /**
+             * Checks that only the functions of a class change what its invariants are about. Its
+             * constructor is one of them, as soon as there is an object.
+             */
             void
             requireOwnChange (const Node* place)
             {
                 for (const Node* node : findGuarded (place))
                 {
+                    if (isThis (node->firstChild) && m_function->node->isConstructor)
+                    {
+                        m_breaksNew = true;
+                        continue;
+                    }
                     if (!isThis (node->firstChild) || m_function->enclosing != nullptr ||
                         m_function->node->isStatic)
                     {
@@ -5198,10 +5208,32 @@ namespace levain
                        findWholeObject (call->symbol->node) == nullptr;
             }
 
+            /**
+             * The object that a constructor did not get to return, where the compiler releases it.
+             * That works for a broken object too, so it does not have to keep its invariants.
+             */
+            static Node*
+            getLostObject (const Node* statement)
+            {
+                const Node* call = statement->firstChild;
+                if (statement->kind != NodeKind::CallStatement || !statement->isAdded ||
+                    call->symbol == nullptr || call->symbol->kind != SymbolKind::Function ||
+                    !isReleasing (call->symbol) || !isThis (call->firstChild->next))
+                {
+                    return nullptr;
+                }
+                return call->firstChild->next;
+            }
+
             /** Marks where a function uses its whole object, and not only a field. */
             void
             markWholeObjects (Node* node) const
             {
+                if (Node* object = m_breaksNew ? getLostObject (node) : nullptr)
+                {
+                    object->isAskedIfReleased = true;
+                    return;
+                }
                 for (Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
                     if (isThis (child) && node->kind != NodeKind::Member)

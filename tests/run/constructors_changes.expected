@@ -1,0 +1,12 @@
+2 item x 0
+2 item x 0
+open 1
+released 1 1
+released 1 0
+no connection
+released -1 0
+no connection
+3 abc
+3 3
+constructors_changes.lev:45: error: this does not hold: invariant this.from <= this.to
+exit code 1

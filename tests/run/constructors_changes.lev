@@ -1,0 +1,158 @@
+// A constructor can change what an invariant reads, as soon as there is an object.
+import system:Exception
+import system:Releasable
+
+class TroubleException : Exception
+{
+}
+
+/// Its fields change one after the other, and the invariants hold wherever others get the object.
+class Table
+{
+    String[] names
+    int64[] prices
+
+    invariant this.names.length == this.prices.length
+
+    Table (const int64 count)
+        requires count >= 0
+        ensures this.names.length == count
+    {
+        this.names = []
+        this.prices = []
+        for (int64 i = 0; i < count; ++i)
+            invariant this.names.length == i and this.prices.length == i
+        {
+            this.names.append (String.concat ("item ", "x"))
+            this.prices.append (i)
+        }
+        this.show ()
+    }
+
+    void show () const
+        requires this.names.length > 0
+    {
+        print (this.names.length, this.names[0], this.prices[0])
+    }
+}
+
+/// The program checks it at the end, before anybody gets the object.
+class Late
+{
+    int64 from
+    const int64 to
+
+    invariant this.from <= this.to
+
+    Late (const int64 from, const int64 to)
+    {
+        this.from = 0
+        this.to = to
+        this.from = from
+    }
+}
+
+/// Releasing works for an object that its constructor has left in the middle of a change.
+class Connection : Releasable
+{
+    int64 open
+    int64 limit
+    bool isClosed
+
+    invariant this.open <= this.limit
+
+    Connection (const int64 open, const bool fails)
+    {
+        this.limit = 0
+        this.open = 0
+        this.isClosed = false
+        this.open = open
+        if (fails)
+        {
+            throw TroubleException ("no connection")
+        }
+        this.limit = open
+    }
+
+    @overrides
+    void release ()
+    {
+        print ("released", this.open, this.limit)
+        this.isClosed = true
+    }
+
+    @overrides
+    const bool isReleased () const
+    {
+        return this.isClosed
+    }
+}
+
+class Named
+{
+    const String name
+    int64 size
+
+    invariant this.size >= 0
+
+    Named (const String name)
+    {
+        this.name = name
+        this.size = 0
+        this.size += name.byteLength
+    }
+
+    virtual const String describe () const
+        never throws
+    {
+        return this.name
+    }
+}
+
+/// The constructor of a class that inherits can change what it inherits.
+class Wide : Named
+{
+    int64 width
+
+    invariant this.width >= 0
+
+    Wide (const int64 width) : Named (name: "wide")
+    {
+        this.width = 0
+        this.size = 0
+        this.width += width
+        this.size += width
+    }
+}
+
+class Main
+{
+    static void connect (const int64 open, const bool fails)
+    {
+        try
+        {
+            const Connection connection = Connection (open, fails: fails)
+            print ("open", connection.open)
+        }
+        catch (const TroubleException e)
+        {
+            print (e.getMessage ())
+        }
+    }
+
+    static void main ()
+    {
+        const Table table = Table (2)
+        table.show ()
+        Main.connect (1, fails: false)
+        Main.connect (1, fails: true)
+        Main.connect (-1, fails: true)
+        const Named named = Named ("abc")
+        print (named.size, named.describe ())
+        const Wide wide = Wide (3)
+        print (wide.width, wide.size)
+        const Late right = Late (from: 1, to: 2)
+        const Late wrong = Late (from: 3, to: right.to)
+        print (wrong.from)
+    }
+}

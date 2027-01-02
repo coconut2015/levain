@@ -1,0 +1,3 @@
+constructors_changes.lev:44:16: note: not proved: invariant this.from <= this.to, here, where others get the object
+constructors_changes.lev:63:5: note: not proved: invariant this.from <= this.to, here, where others get the object
+constructors_changes.lev: proved 20 of 22 checks; the program makes the other 2 when it runs

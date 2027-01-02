@@ -85,6 +85,8 @@ A class can have one constructor. It has the name of the class, and no type in f
   something. The field can be read after that, but nothing of it can change before all fields have a value.
 - **The object is there when all fields have a value.** From then on, ``this`` can be used as in any other function, and fields without ``const`` can
   change. So nobody ever sees an object that is not finished.
+- If the class has an ``invariant``, it has to hold wherever the constructor gives the whole object to somebody, and at its end. In between, the
+  fields can change one after the other.
 - It can have contracts and throw exceptions. ``ensures`` can use ``this``, and ``requires`` cannot, since there is no object yet.
 - If it throws an exception, the fields that have a value already are released if they have to be.
 - There is no ``return`` in it.
