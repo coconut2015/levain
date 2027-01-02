@@ -118,7 +118,8 @@ With ``--json``, ``check`` and ``test`` write one object, also if there are mist
 - Each message has a ``name`` and a ``text``, and a ``file``, a ``line`` and a ``column`` if it is about the sources.
 - ``unproved`` is what the program checks when it runs, often with an ``example`` of values for which that could
   fail. Only ``check`` has it. With ``--strict``, these are in ``errors``.
-- ``proved`` and ``checks`` are only there if something was tried, and not with ``--no-proof``.
+- ``proved`` and ``checks`` are both 0 if there is nothing to prove. They are missing if the prover did not run: with
+  ``--no-proof``, or after an error.
 - ``test`` has ``tests`` too. Each has its ``name``, ``file``, ``line``, ``seconds``, and ``passed``, ``proved``,
   ``failed`` or ``skipped`` as its ``result``. One that failed has a ``text``, its ``output``, and with ``--schedules``
   the command that does the same again as ``repeat``.

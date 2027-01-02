@@ -10,7 +10,7 @@ if the text gets better. `levain guide missing-const` shows only that one.
 | `errors` | What is wrong. Each has a `name` and a `text`, and most have a `file`, a `line` and a `column`. |
 | `notes` | What to know, but not an error |
 | `unproved` | Only for `check`: what is checked at run time, often with an `example` of values for which it could fail. With `--strict`, these are in `errors`. |
-| `proved`, `checks` | How many of the checks are proved. Both are missing if nothing was tried, such as with `--no-proof`. |
+| `proved`, `checks` | How many of the checks are proved, both 0 if there is nothing to prove. They are missing if the prover did not run: with `--no-proof`, or after an error. |
 | `tests` | Only for `test`: each with its `name`, `file`, `line`, `seconds`, and `passed`, `proved`, `failed` or `skipped` as its `result`. A failed one has its `text` and `output`. |
 
 The exit code is 0 if all is right, and 1 if there are errors or failed tests. With 2, levain could not do its work, and there can be a

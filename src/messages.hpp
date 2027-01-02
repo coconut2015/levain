@@ -33,7 +33,7 @@ namespace levain
         std::vector<Diagnostic> errors; // without a line if they are about the command itself
         std::vector<Diagnostic> notes;
         std::optional<std::vector<Diagnostic>> unproved; // only if somebody asked for them
-        std::optional<std::size_t> proved;               // nothing if nobody tried
+        std::optional<std::size_t> proved;               // nothing if the prover did not run
         std::size_t checks = 0;                          // all that there are to prove
         std::optional<std::vector<std::string>> tests;   // each as an object of JSON
     };

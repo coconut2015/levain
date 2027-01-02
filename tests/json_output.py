@@ -120,6 +120,7 @@ class Main
 
 with tempfile.TemporaryDirectory() as directory:
     for name, text in {"sum": SUM, "mistakes": MISTAKES, "promise": PROMISE, "tests": TESTS, "order": ORDER,
+                       "empty": "class Main\n{\n    static void main ()\n    {\n    }\n}\n",
                        "syntax": "class Main\n{\n    void f( )\n    {\n    }\n}\n"}.items():
         (Path(directory) / f"{name}.lev").write_text(text)
 
@@ -135,6 +136,8 @@ with tempfile.TemporaryDirectory() as directory:
     expect("check --strict", answer["errors"], [unproved])
     expect("check --no-proof", ask(directory, 0, "check", "sum.lev", "--no-proof"),
            {"errors": [], "notes": []})
+    expect("nothing to prove", ask(directory, 0, "check", "empty.lev"),
+           {"errors": [], "notes": [], "unproved": [], "proved": 0, "checks": 0})
     expect("a note", ask(directory, 0, "check", "promise.lev", "--no-proof")["notes"],
            [{"file": "promise.lev", "line": 4, "column": 15, "name": "not-proved",
              "text": "'never errors' is not checked without proofs"}])
