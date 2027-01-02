@@ -54,7 +54,25 @@ class Shape : Named
         return exists (const Shape other in [copy (shape)]) other.getArea () > 0
     }
 
-    Shape (const int64 x)
+    /// What replaces this can use all of the argument.
+    virtual const bool accepts (const Shape shape) const
+        never throws
+    {
+        return this.x == shape.x
+    }
+
+    static const int64 getAreaOf (const Shape shape)
+        ensures result > 0 or shape.x > 0
+        never throws
+    {
+        const Shape[] shapes = [copy (shape)]
+        const Shape first = shapes[0]
+        return first.getArea ()
+    }
+
+    Shape (const int64 x, const Shape? other)
+        ensures other == null or other.accepts (this)
+        ensures Shape.getAreaOf (this) > 0
         ensures Shape.isFirst (first: this, second: this)
         ensures Shape.isAny (this)
         ensures this.getArea () > 0
