@@ -1,0 +1,122 @@
+// What others can replace does not work yet, so no contract can call it, also not through others.
+
+interface Named
+{
+    const int64 getNumber () const
+        never throws
+}
+
+class Shape : Named
+{
+    const int64 x
+
+    virtual const int64 getArea () const = 0
+        never throws
+
+    @overrides
+    virtual const int64 getNumber () const = 0
+        never throws
+
+    const int64 getDouble () const
+        never throws
+    {
+        return this.getHalf () / 2
+    }
+
+    const int64 getHalf () const
+        never throws
+    {
+        return this.getArea () / 2
+    }
+
+    const int64 getX () const
+        never throws
+    {
+        return this.x
+    }
+
+    static const int64 getNumberOf (const Named named)
+        never throws
+    {
+        return named.getNumber ()
+    }
+
+    static const bool isFirst (const Shape first, const Shape second)
+        never throws
+    {
+        const Shape same = first
+        return second.x > 0 and same.getArea () > 0
+    }
+
+    static const bool isAny (const Shape shape)
+        never throws
+    {
+        return exists (const Shape other in [copy (shape)]) other.getArea () > 0
+    }
+
+    /// What replaces this can use all of the argument.
+    virtual const bool accepts (const Shape shape) const
+        never throws
+    {
+        return this.x == shape.x
+    }
+
+    static const int64 getAreaOf (const Shape shape)
+        ensures result > 0 or shape.x > 0
+        never throws
+    {
+        const Shape[] shapes = [copy (shape)]
+        const Shape first = shapes[0]
+        return first.getArea ()
+    }
+
+    static const int64 getLastArea (const Shape shape)
+        never throws
+    {
+        Shape[] shapes = []
+        shapes.append (copy (shape))
+        int64 area = 0
+        for (const Shape other in shapes)
+        {
+            area += other.getArea ()
+        }
+        return area
+    }
+
+    static const bool isLarge (const Shape shape, const Shape other)
+        never throws
+    {
+        Shape[] shapes = [copy (other)]
+        shapes[0] = copy (shape)
+        return shapes[0].getArea () > 0
+    }
+
+    const Shape& getSame () const
+        never throws
+    {
+        return this
+    }
+
+    Shape (const int64 x, const Shape? other)
+        ensures this.getSame ().getArea () > 0
+        ensures Shape.getLastArea (this) > 0
+        ensures other == null or Shape.isLarge (shape: this, other: other)
+        ensures other == null or other.accepts (this)
+        ensures Shape.getAreaOf (this) > 0
+        ensures Shape.isFirst (first: this, second: this)
+        ensures Shape.isAny (this)
+        ensures this.getArea () > 0
+        ensures this.getDouble () > 0
+        ensures Shape.getNumberOf (this) > 0
+        ensures this.getX () == x
+    {
+        this.x = x
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+    }
+}

@@ -1,0 +1,116 @@
+// A field named 'base' is next to the part of the base class, a local 'result' is no object, and a
+// contract can use all of an object that is complete.
+class Shape
+{
+    const int64 x
+
+    Shape (const int64 x)
+        requires x > 0 and x < 1000
+        ensures this.x == x + 1
+    {
+        const int64 result = x + 1
+        this.x = result
+        print (result)
+    }
+
+    virtual const int64 getArea () const
+        never throws
+    {
+        return this.x
+    }
+}
+
+class Square : Shape
+{
+    const int64 base
+    const int64 part
+
+    Square (const int64 base) : Shape (base)
+        requires base > 0 and base < 100
+        ensures this.base == base and this.x == base + 1
+    {
+        this.base = base
+        this.part = this.base * 10 + this.x
+    }
+}
+
+/// It is as large as another shape, which is complete already.
+class Same : Shape
+{
+    const int64 size
+    const Shape other
+
+    static const bool isSmall (const Shape shape)
+        never throws
+    {
+        return shape.getArea () < 100
+    }
+
+    virtual const int64 getSize () const
+        never throws
+    {
+        return this.size
+    }
+
+    static const bool matches (const Same same, const int64 area)
+        never throws
+    {
+        return same.size == area
+    }
+
+    /// It only needs the area of the other one.
+    static const bool isLike (const Same same, const Shape other)
+        never throws
+    {
+        int64 size = 0
+        for (const Same one in [copy (same)])
+        {
+            size += one.size
+        }
+        const int64 area = other.getArea ()
+        return size == area and Same.isSmall (other)
+    }
+
+    const Shape& getOther () const
+        never throws
+    {
+        return this.other
+    }
+
+    const Same& getSame () const
+        never throws
+    {
+        return this
+    }
+
+    /// Here, 'result' is another object.
+    static int64[] getAreas (const Same same, const Shape other)
+        never throws
+    {
+        const Shape result = copy (other)
+        return [same.size, result.getArea ()]
+    }
+
+    Same (const Shape other, const int64 size) : Shape (1)
+        requires size == other.getArea ()
+        ensures this.getOther ().getArea () == size and this.other.getArea () == size
+        ensures this.getSame ().other.getArea () == copy (this).other.getArea ()
+        ensures Same.getAreas (same: this, other: other).length == 2
+        ensures Same.matches (same: this, area: other.getArea ()) and Same.isLike (same: this, other: other)
+        ensures this.size == other.getArea () and (size >= 100 or Same.isSmall (other))
+    {
+        this.size = size
+        this.other = copy (other)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Square square = Square (5)
+        print (square.x, square.base, square.part, square.getArea ())
+        const Same same = Same (other: square, size: square.getArea ())
+        print (same.getSize ())
+    }
+}

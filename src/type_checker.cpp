@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "constructors.hpp"
 #include "program.hpp"
 #include "system.hpp"
 
@@ -24,6 +25,7 @@
 #include <cstdlib>
 #include <limits>
 #include <list>
+#include <tuple>
 #include <utility>
 
 namespace levain
@@ -195,6 +197,15 @@ namespace levain
                     {
                         requireShared (symbol);
                         requireImmutable (symbol);
+                        attempt ([&] { requireNoConstructor (symbol); });
+                    }
+                }
+                if (m_program.diagnostics.empty ())
+                {
+                    for (const Symbol* function : m_program.functions)
+                    {
+                        requireNoVirtual (function);
+                        attempt ([&] { requireRelease (function); });
                     }
                 }
                 if (m_program.diagnostics.empty ())
@@ -317,6 +328,7 @@ namespace levain
             bool m_inOld = false;
             bool m_inInvariant = false;
             bool m_inContract = false;
+            bool m_breaksNew = false; // whether a constructor changes what an invariant reads
             bool m_inFinally = false;
 
             ////////////////////////////////////////////////////////////////////
@@ -3920,6 +3932,10 @@ namespace levain
                         member->isSingleton = symbol->isSingleton && name == INSTANCE_NAME;
                         member->isVirtual = node->isVirtual;
                         member->isAbstract = node->isAbstract;
+                        if (node->isConstructor)
+                        {
+                            requireConstructed (symbol, node);
+                        }
                         if (!node->isStatic)
                         {
                             checkInherited (symbol, node, member);
@@ -4896,6 +4912,7 @@ namespace levain
                 m_function = function;
                 m_class = function->owner;
                 m_locals.clear ();
+                m_breaksNew = false;
                 m_sharing.clear ();
                 m_blocks.assign (1, 0);
                 m_ownerBlocks.clear ();
@@ -4963,9 +4980,13 @@ namespace levain
                 {
                     written = written->firstChild->firstChild;
                 }
+                if (function->node->isConstructor && hasVirtual (function->owner))
+                {
+                    attempt ([&] { requireOnlyFields (body); });
+                }
                 bool ends = checkBlock (written, written->firstChild);
                 checkReleasing (releasing);
-                if (canBreakInvariant (function) ||
+                if (canBreakInvariant (function) || m_breaksNew ||
                     (isReleasedCheck (function) && !getInvariants (function->owner).empty ()))
                 {
                     markWholeObjects (body);
@@ -5104,12 +5125,20 @@ namespace levain
                 return false;
             }
 
-            /** Checks that only the functions of a class change what its invariants are about. */
+            /**
+             * Checks that only the functions of a class change what its invariants are about. Its
+             * constructor is one of them, as soon as there is an object.
+             */
             void
             requireOwnChange (const Node* place)
             {
                 for (const Node* node : findGuarded (place))
                 {
+                    if (isThis (node->firstChild) && m_function->node->isConstructor)
+                    {
+                        m_breaksNew = true;
+                        continue;
+                    }
                     if (!isThis (node->firstChild) || m_function->enclosing != nullptr ||
                         m_function->node->isStatic)
                     {
@@ -5179,10 +5208,32 @@ namespace levain
                        findWholeObject (call->symbol->node) == nullptr;
             }
 
+            /**
+             * The object that a constructor did not get to return, where the compiler releases it.
+             * That works for a broken object too, so it does not have to keep its invariants.
+             */
+            static Node*
+            getLostObject (const Node* statement)
+            {
+                const Node* call = statement->firstChild;
+                if (statement->kind != NodeKind::CallStatement || !statement->isAdded ||
+                    call->symbol == nullptr || call->symbol->kind != SymbolKind::Function ||
+                    !isReleasing (call->symbol) || !isThis (call->firstChild->next))
+                {
+                    return nullptr;
+                }
+                return call->firstChild->next;
+            }
+
             /** Marks where a function uses its whole object, and not only a field. */
             void
             markWholeObjects (Node* node) const
             {
+                if (Node* object = m_breaksNew ? getLostObject (node) : nullptr)
+                {
+                    object->isAskedIfReleased = true;
+                    return;
+                }
                 for (Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
                     if (isThis (child) && node->kind != NodeKind::Member)
@@ -5216,12 +5267,27 @@ namespace levain
                 }
                 for (const Symbol* local : m_locals)
                 {
-                    if (local->isMutable && m_changed.count (local) == 0)
+                    if (local->isMutable && m_changed.count (local) == 0 &&
+                        !isOfConstructor (local))
                     {
                         requireChangeLater (local, "nothing changes '" + local->name +
                                                        "', so it has to be 'const'");
                     }
                 }
+            }
+
+            /** Whether a variable stands for a part of the object that a constructor makes. */
+            static bool
+            isOfConstructor (const Symbol* local)
+            {
+                return local->name == "this" || isPartOfNew (local);
+            }
+
+            /** Whether it stands for a field, or for the part of the base class, before that. */
+            static bool
+            isPartOfNew (const Symbol* local)
+            {
+                return local->node != nullptr && local->node->isPartOfNew;
             }
 
             void
@@ -5916,6 +5982,10 @@ namespace levain
             void
             takeOver (const Node* value, const Node* call)
             {
+                if (value->kind == NodeKind::Member && value->isMovedOut)
+                {
+                    return; // the whole part of the base class is handed over
+                }
                 if (getRoot (value) == nullptr)
                 {
                     fail (value, "wrong-release",
@@ -6624,6 +6694,14 @@ namespace levain
             findShared (const Node* node, bool targetChanges) const
             {
                 node = valueOf (node);
+                if (const Node* value = findMoved (node))
+                {
+                    return findShared (value, targetChanges);
+                }
+                if (node->isMovedOut)
+                {
+                    return nullptr;
+                }
                 if (node->kind == NodeKind::Name &&
                     (node->symbol->isOwner || holdsContext (node->symbol->type)))
                 {
@@ -11020,10 +11098,44 @@ namespace levain
                 return levain::valueOf (node);
             }
 
+            /**
+             * The value of a 'const' field that an object takes over from a variable, or nothing.
+             * It could still be a part of something else.
+             */
+            const Node*
+            findMoved (const Node* node) const
+            {
+                if (!node->isMovedOut || node->kind != NodeKind::Name || node->symbol->isMutable)
+                {
+                    return nullptr;
+                }
+                auto found = m_values.find (node->symbol);
+                return found == m_values.end () ? nullptr : valueOf (found->second);
+            }
+
+            /**
+             * Whether a constructor makes this object. Then it has all of its arrays for itself,
+             * since the variable 'this' of the constructor can change, and so needs that.
+             */
+            static bool
+            isConstructed (const Node* node)
+            {
+                return node->kind == NodeKind::Call && node->symbol->node != nullptr &&
+                       node->symbol->node->isConstructor;
+            }
+
             /** Whether nothing else points to the slices of a value. */
             bool
             isFresh (const Node* node)
             {
+                if (const Node* value = findMoved (node))
+                {
+                    return isFresh (value);
+                }
+                if (node->isMovedOut || isConstructed (node))
+                {
+                    return true;
+                }
                 if (node->kind == NodeKind::Name &&
                     (node->symbol->isOwner || holdsContext (node->symbol->type)))
                 {
@@ -11111,7 +11223,12 @@ namespace levain
             std::vector<const Symbol*>
             findMutableSlices (const Node* node)
             {
-                if (node->type == nullptr || !holdsSlices (node->type))
+                if (const Node* value = findMoved (node))
+                {
+                    return findMutableSlices (value);
+                }
+                if (node->type == nullptr || !holdsSlices (node->type) || node->isMovedOut ||
+                    isConstructed (node))
                 {
                     return {};
                 }
@@ -11339,6 +11456,11 @@ namespace levain
                 {
                     fail (place, "wrong-lambda",
                           "a lambda can use '" + node->symbol->name + "', but not change it");
+                }
+                if (isPartOfNew (node->symbol))
+                {
+                    fail (place, "wrong-constructor",
+                          "nothing of the object can change before all of its fields have a value");
                 }
                 if (!node->symbol->isMutable)
                 {
@@ -12321,6 +12443,562 @@ namespace levain
                 }
             }
 
+            /** The function that makes the objects of a class, or nothing if it has none. */
+            static Symbol*
+            getConstructor (const Symbol* symbol)
+            {
+                for (const auto& [name, member] : symbol->members)
+                {
+                    if (member->node != nullptr && member->node->isConstructor)
+                    {
+                        return member;
+                    }
+                }
+                return nullptr;
+            }
+
+            /** A constructor is a static function of its class. */
+            const Type*
+            inferConstructor (Node* node, Symbol* found)
+            {
+                Symbol* constructor = chooseInstance (node, getConstructor (found));
+                setCallee (node, constructor);
+                checkArguments (node, constructor->parameters, true);
+                return constructor->type;
+            }
+
+            /** Checks that a class is one that can have a constructor. */
+            void
+            requireConstructed (const Symbol* symbol, const Node* node)
+            {
+                const char* what = symbol->isException   ? "a constructor of an exception"
+                                   : symbol->isSingleton ? "a constructor of a singleton"
+                                                         : nullptr;
+                if (what != nullptr)
+                {
+                    unsupported (node, what);
+                }
+                for (const Node* field = symbol->node->firstChild->next; field != nullptr;
+                     field = field->next)
+                {
+                    if (field->kind == NodeKind::Field &&
+                        field->firstChild->next->kind == NodeKind::ReferenceType)
+                    {
+                        unsupported (node, "a constructor of a class that has a field with '&'");
+                    }
+                }
+            }
+
+            /**
+             * Others can inherit from the class, and have not set their own fields yet. So a
+             * virtual function of the object could not work.
+             */
+            void
+            requireOnlyFields (const Node* node)
+            {
+                const bool isCall = node->kind == NodeKind::Call &&
+                                    node->firstChild->kind == NodeKind::Member &&
+                                    isThis (node->firstChild->firstChild);
+                if (isThis (node) || isCall)
+                {
+                    fail (isCall ? node->firstChild->firstChild : node, "wrong-constructor",
+                          "a constructor can only use the fields of 'this', since a class that "
+                          "inherits from '" +
+                              m_class->name + "' has not set its own ones yet");
+                }
+                const bool isField = node->kind == NodeKind::Member && isThis (node->firstChild);
+                if (isField || (node->kind == NodeKind::Return && node->isAdded))
+                {
+                    return;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    requireOnlyFields (child);
+                }
+            }
+
+            /**
+             * The same for what a constructor ensures, which can use all other functions of the
+             * object. So it is only checked when everybody knows what these call.
+             */
+            void
+            requireNoVirtual (const Symbol* constructor)
+            {
+                if (!constructor->node->isConstructor || !hasVirtual (constructor->owner))
+                {
+                    return;
+                }
+                const Node* contracts = constructor->node->firstChild->next->next->next;
+                for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
+                {
+                    Names names;
+                    addResult (node, Hold::Itself, names);
+                    Search search{constructor->owner};
+                    const Symbol* found = node->kind == NodeKind::Ensures
+                                              ? findVirtual (node, names, search)
+                                              : nullptr;
+                    if (found != nullptr)
+                    {
+                        report (
+                            node, "wrong-constructor",
+                            "this calls '" + found->name +
+                                "', which others can replace, and a class that inherits from '" +
+                                constructor->owner->name + "' has not set its own fields yet");
+                    }
+                }
+            }
+
+            /**
+             * If something fails, a part that only a base class has made is released. So its
+             * 'release' cannot need what only the class that inherits from it has.
+             */
+            void
+            requireRelease (const Symbol* constructor)
+            {
+                if (!constructor->node->isConstructor)
+                {
+                    return;
+                }
+                for (const Symbol* owner : {constructor->owner, constructor->owner->base})
+                {
+                    // if each function has a body, no harm is done
+                    if (owner == nullptr || owner->release == nullptr ||
+                        findMissing (owner) == nullptr)
+                    {
+                        continue;
+                    }
+                    auto asked = owner;
+                    while (asked->members.count (std::string (IS_RELEASED_NAME)) == 0)
+                    {
+                        asked = asked->base;
+                    }
+                    for (const Symbol* function :
+                         {owner->release, asked->members.at (std::string (IS_RELEASED_NAME))})
+                    {
+                        Search search{owner, true};
+                        const Symbol* found =
+                            function->isAbstract
+                                ? function
+                                : findVirtual (function->node,
+                                               {{function->parameters[0], Hold::Itself}}, search);
+                        if (found != nullptr)
+                        {
+                            unsupported (
+                                constructor->node,
+                                "a constructor here, since releasing a '" + owner->name +
+                                    "' needs '" + found->name + "', which " +
+                                    (found->isAbstract ? "has no body," : "others can replace,"));
+                        }
+                    }
+                }
+            }
+
+            static bool
+            hasVirtual (const Symbol* owner)
+            {
+                return std::any_of (owner->members.begin (), owner->members.end (),
+                                    [] (const auto& entry) { return entry.second->isVirtual; }) ||
+                       (owner->base != nullptr && hasVirtual (owner->base));
+            }
+
+            /** How a value can have an object that is not complete. */
+            enum class Hold
+            {
+                Nothing,
+                Itself, // it is the object, or a copy of it
+                Inside  // it can also have the object in a field or as an element
+            };
+
+            /** Names that can stand for such an object, or for something that has it. */
+            using Names = std::map<const Symbol*, Hold>;
+
+            /** Notes what a name can have, next to what is known about it. */
+            static void
+            hold (Names& names, const Symbol* symbol, Hold value)
+            {
+                Hold& known = names.emplace (symbol, Hold::Nothing).first->second;
+                known = std::max (known, value);
+            }
+
+            /** How a value can have such an object. The fields of the object itself are complete.
+             */
+            Hold
+            findHold (const Node* node, const Symbol* owner, const Names& names)
+            {
+                if (node->type != nullptr && isPlain (node->type))
+                {
+                    return Hold::Nothing;
+                }
+                if (node->kind == NodeKind::Name)
+                {
+                    const auto found = names.find (node->symbol);
+                    return found == names.end () ? Hold::Nothing : found->second;
+                }
+                const Symbol* called = getCalled (node);
+                if (called != nullptr && node->kind == NodeKind::Call)
+                {
+                    const Names inner = getHeld (node, called, owner, names);
+                    return inner.empty () ? Hold::Nothing : findReturned (called, owner, inner);
+                }
+                Hold result = Hold::Nothing;
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    result = std::max (result, findHold (child, owner, names));
+                }
+                if (result == Hold::Nothing)
+                {
+                    return result;
+                }
+                if (node->kind == NodeKind::Member)
+                {
+                    const Type* type = node->firstChild->type;
+                    const bool isComplete = result == Hold::Itself && type->is (TypeKind::Class) &&
+                                            isA (owner, type->symbol);
+                    return isComplete ? Hold::Nothing : Hold::Inside;
+                }
+                const bool isCopy = node->kind == NodeKind::Call && node->symbol != nullptr &&
+                                    node->symbol->kind == SymbolKind::Builtin &&
+                                    node->symbol->name == "copy";
+                const bool isSame = isCopy || node->kind == NodeKind::Argument ||
+                                    node->kind == NodeKind::Conditional;
+                return isSame ? result : Hold::Inside;
+            }
+
+            /** The parameters of a function that get such an object in a call. */
+            Names
+            getHeld (const Node* call, const Symbol* called, const Symbol* owner,
+                     const Names& names)
+            {
+                Names result;
+                const Node* argument = call->firstChild->next;
+                for (const Symbol* parameter : called->parameters)
+                {
+                    const Hold held =
+                        argument == nullptr ? Hold::Inside : findHold (argument, owner, names);
+                    if (held != Hold::Nothing)
+                    {
+                        hold (result, parameter, held);
+                    }
+                    argument = argument == nullptr ? nullptr : argument->next;
+                }
+                return result;
+            }
+
+            std::set<const Symbol*> m_asked; // the functions that findReturned is looking at
+            std::map<std::tuple<const Symbol*, const Symbol*, Names>, Hold>
+                m_holds; // what it found
+
+            /** How a function can return such an object, if it is in these parameters. */
+            Hold
+            findReturned (const Symbol* function, const Symbol* owner, Names names)
+            {
+                const auto key = std::make_tuple (function, owner, names);
+                if (const auto known = m_holds.find (key); known != m_holds.end ())
+                {
+                    return known->second;
+                }
+                const Node* body = function->node->lastChild;
+                if (function->isVirtual || function->owner->isInterface ||
+                    body->kind != NodeKind::Block || !m_asked.insert (function).second)
+                {
+                    return Hold::Inside;
+                }
+                addAllNames (body, owner, names);
+                const Hold result = findReturn (body, owner, names);
+                m_asked.erase (function);
+                m_holds.emplace (key, result);
+                return result;
+            }
+
+            Hold
+            findReturn (const Node* node, const Symbol* owner, const Names& names)
+            {
+                if (node->kind == NodeKind::Return)
+                {
+                    return node->firstChild == nullptr ? Hold::Nothing
+                                                       : findHold (node->firstChild, owner, names);
+                }
+                Hold result = Hold::Nothing;
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    result = std::max (result, findReturn (child, owner, names));
+                }
+                return result;
+            }
+
+            /** The same as addNames, until there are no more. */
+            void
+            addAllNames (const Node* node, const Symbol* owner, Names& names)
+            {
+                Names before;
+                do
+                {
+                    before = names;
+                    addNames (node, owner, names);
+                } while (before != names);
+            }
+
+            /** Adds the variables that get such an object, in whatever way. */
+            void
+            addNames (const Node* node, const Symbol* owner, Names& names)
+            {
+                const auto add = [&] (const Node* place, Hold held)
+                {
+                    while (place->kind != NodeKind::Name && place->firstChild != nullptr)
+                    {
+                        // an object that a call hands out is a part of its first argument
+                        const bool isCall = place->kind == NodeKind::Call;
+                        const Node* object = isCall ? place->firstChild->next : nullptr;
+                        place = object != nullptr ? object : place->firstChild;
+                        held = Hold::Inside;
+                    }
+                    if (place->symbol != nullptr)
+                    {
+                        hold (names, place->symbol, held);
+                    }
+                };
+                Hold held = Hold::Nothing;
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (child->kind != NodeKind::Block)
+                    {
+                        held = std::max (held, findHold (child, owner, names));
+                    }
+                }
+                switch (held != Hold::Nothing ? node->kind : NodeKind::Block)
+                {
+                    case NodeKind::Let:
+                    case NodeKind::For:
+                    case NodeKind::ForAll:
+                    case NodeKind::Exists:
+                        hold (names, node->symbol, held);
+                        break;
+                    case NodeKind::Assign:
+                        add (node->firstChild, held);
+                        break;
+                    case NodeKind::Call:
+                    {
+                        // what the call can change can get it too
+                        const Node* first = node->firstChild->next;
+                        if (node->symbol->kind == SymbolKind::Builtin)
+                        {
+                            // such as 'append', which puts the others into the first one
+                            for (const Node* argument = first == nullptr ? nullptr : first->next;
+                                 argument != nullptr; argument = argument->next)
+                            {
+                                if (findHold (argument, owner, names) != Hold::Nothing)
+                                {
+                                    add (first, Hold::Inside);
+                                }
+                            }
+                            break;
+                        }
+                        const Node* argument = first;
+                        for (const Symbol* parameter : node->symbol->parameters)
+                        {
+                            if (argument == nullptr)
+                            {
+                                break;
+                            }
+                            if (parameter->isMutable)
+                            {
+                                add (argument, Hold::Inside);
+                            }
+                            argument = argument->next;
+                        }
+                        break;
+                    }
+                    default:
+                        break;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    addNames (child, owner, names);
+                }
+            }
+
+            /** What to look for in findVirtual. */
+            struct Search
+            {
+                const Symbol* owner;       // the class of the object that is not complete
+                bool isForRelease = false; // it can use its own functions, if they have a body
+                std::set<std::pair<const Symbol*, Names>> seen = {};
+            };
+
+            /**
+             * A function that others can replace, and that gets an object which is not complete.
+             * Nobody knows all that can replace it, so it does not matter what it does. All objects
+             * without these names are complete.
+             */
+            const Symbol*
+            findVirtual (const Node* node, Names names, Search& search)
+            {
+                addAllNames (node, search.owner, names);
+                return findCall (node, names, search);
+            }
+
+            const Symbol*
+            findCall (const Node* node, const Names& names, Search& search)
+            {
+                const Symbol* called = getCalled (node);
+                if (called != nullptr && node->kind == NodeKind::Call)
+                {
+                    Names inner = getHeld (node, called, search.owner, names);
+                    if (!inner.empty ())
+                    {
+                        if (called->isVirtual || called->owner->isInterface)
+                        {
+                            const Node* object = node->firstChild->next;
+                            const bool isOwn = inner.count (called->parameters.front ()) != 0 &&
+                                               isA (search.owner, called->owner);
+                            const Symbol* own = isOwn ? findOwn (search.owner, called) : called;
+                            const bool isThisOne = isOwn && isThis (object);
+                            if (!search.isForRelease || !isThisOne || own->isAbstract)
+                            {
+                                return own;
+                            }
+                            called = own; // the object has exactly this class
+                            inner = getHeld (node, called, search.owner, names);
+                        }
+                        const Hold returned = isPlain (called->type)
+                                                  ? Hold::Nothing
+                                                  : findReturned (called, search.owner, inner);
+                        if (returned != Hold::Nothing)
+                        {
+                            // it can be a part of an argument
+                            addResult (called->node->firstChild->next->next->next, returned, inner);
+                        }
+                        if (search.seen.emplace (called, inner).second)
+                        {
+                            if (const Symbol* found = findVirtual (called->node, inner, search))
+                            {
+                                return found;
+                            }
+                        }
+                    }
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (const Symbol* found = findCall (child, names, search))
+                    {
+                        return found;
+                    }
+                }
+                return nullptr;
+            }
+
+            /** Adds the name of the result in contracts. */
+            static void
+            addResult (const Node* node, Hold held, Names& names)
+            {
+                if (node->kind == NodeKind::Name && node->lexeme.text == "result")
+                {
+                    hold (names, node->symbol, held);
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    addResult (child, held, names);
+                }
+            }
+
+            /** What runs for an object of exactly this class if a function is called. */
+            static const Symbol*
+            findOwn (const Symbol* owner, const Symbol* called)
+            {
+                const std::string name (called->node->lexeme.text);
+                for (; owner != nullptr; owner = owner->base)
+                {
+                    auto found = owner->members.find (name);
+                    if (found != owner->members.end ())
+                    {
+                        return found->second;
+                    }
+                }
+                return called;
+            }
+
+            /** The constructor of a base class has to run for each object. */
+            void
+            requireNoConstructor (const Symbol* symbol)
+            {
+                if (getConstructor (symbol) != nullptr)
+                {
+                    return;
+                }
+                for (const Symbol* base = symbol->base; base != nullptr; base = base->base)
+                {
+                    if (getConstructor (base) != nullptr)
+                    {
+                        fail (symbol->node, "wrong-constructor",
+                              "'" + base->name + "' has a constructor, so '" + symbol->name +
+                                  "' needs one too, which calls it");
+                    }
+                }
+            }
+
+            /** The object of a base class is only there to give its fields to the whole one. */
+            void
+            takeFromBase (Node* node, const Symbol* symbol)
+            {
+                Node* name = node->firstChild->next;
+                const bool isCalled = name != nullptr && name->kind == NodeKind::Name;
+                if (isCalled && find (name->lexeme.text)->type == nullptr)
+                {
+                    throw Mistake (); // reported at the call of the base class
+                }
+                if (isCalled && (symbol->base == nullptr ||
+                                 find (name->lexeme.text)->type != symbol->base->type))
+                {
+                    fail (m_function->node, "wrong-constructor",
+                          symbol->base == nullptr
+                              ? "'" + symbol->name + "' has no base class, so leave out the ': ...'"
+                              : "the constructor has to make the part of '" + symbol->base->name +
+                                    "', and not of another class");
+                }
+                if (symbol->base == nullptr)
+                {
+                    return;
+                }
+                if (!isCalled)
+                {
+                    bool isNeeded = !symbol->base->fields.empty ();
+                    for (const Symbol* base = symbol->base; base != nullptr; base = base->base)
+                    {
+                        isNeeded = isNeeded || getConstructor (base) != nullptr;
+                    }
+                    if (isNeeded)
+                    {
+                        fail (m_function->node, "wrong-constructor",
+                              "the constructor has to make the part of '" + symbol->base->name +
+                                  "' too, as in '" + std::string (symbol->node->lexeme.text) +
+                                  " (...) : " + std::string (symbol->base->node->lexeme.text) +
+                                  " (...)'");
+                    }
+                    return;
+                }
+                Node* rest = std::exchange (name->next, nullptr);
+                name->symbol = find (name->lexeme.text);
+                name->type = name->symbol->type;
+                node->declaredType = name;
+                node->firstChild->next = nullptr;
+                node->lastChild = node->firstChild;
+                for (const Symbol* field : symbol->base->fields)
+                {
+                    std::string_view text = m_program.keepName (field->name);
+                    Node* value = makeNode (node, NodeKind::Member, text,
+                                            {makeNode (node, NodeKind::Name, BASE_NAME)});
+                    value->isMovedOut = true;
+                    value->isAdded = true; // a field that only the base class can see
+                    addChild (node, makeNode (node, NodeKind::Argument, text, {value}));
+                }
+                while (rest != nullptr)
+                {
+                    Node* next = std::exchange (rest->next, nullptr);
+                    addChild (node, rest);
+                    rest = next;
+                }
+            }
+
             const Type*
             inferConstruction (Node* node, Node* callee)
             {
@@ -12357,7 +13035,9 @@ namespace levain
                               "' is an interface; make an object of a class "
                               "that has it");
                 }
-                if (const Symbol* missing = findMissing (found))
+                const Symbol* constructor = getConstructor (found);
+                const Symbol* missing = findMissing (found);
+                if (missing != nullptr && !node->isBase && !node->isWhole)
                 {
                     fail (callee, "cannot-make",
                           "nobody can make a '" + found->name + "', since '" + missing->name +
@@ -12393,6 +13073,14 @@ namespace levain
                               "' is a singleton, so only the 'return' of its 'getInstance' "
                               "makes one; use '" +
                               found->name + ".getInstance ()'");
+                }
+                if (constructor != nullptr && !node->isWhole)
+                {
+                    return inferConstructor (node, found);
+                }
+                if (node->isWhole)
+                {
+                    takeFromBase (node, found);
                 }
                 setCallee (node, found);
                 if (isSharedType (found->type))
@@ -13122,7 +13810,8 @@ namespace levain
             void
             checkArguments (Node* node, const std::vector<Symbol*>& parameters, bool isFunction)
             {
-                std::string name = node->symbol->name;
+                const bool isConstructor = isFunction && node->symbol->node->isConstructor;
+                std::string name = isConstructor ? node->symbol->owner->name : node->symbol->name;
                 // the object is an argument too, but nobody writes it as one
                 std::size_t objects = isFunction && !node->symbol->node->isStatic;
                 requireCount (node, name, countChildren (node) - 1 - objects,

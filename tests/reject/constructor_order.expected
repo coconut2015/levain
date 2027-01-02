@@ -1,0 +1,1 @@
+constructor_order.lev:8:23: error: 'this.y' has no value here yet; each field gets one in a statement of its own, outside of any other block [wrong-constructor]

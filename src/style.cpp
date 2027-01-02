@@ -310,8 +310,10 @@ namespace levain
                 // the '?' of a type that can be null belongs to it, and that of 'a ? b : c' does not
                 bool isQuestion = word == "?" && (isFirst || !m_lastIsType);
                 bool isChoiceEnd = word == ":" && m_questions.back () > 0;
+                // what a constructor gives to its base class
+                bool isBaseCall = word == ":" && m_last == ")" && m_blocks == 1 && m_brackets == 0;
                 bool isChoice =
-                    isQuestion || isChoiceEnd || (word == ":" && m_inHeader);
+                    isQuestion || isChoiceEnd || isBaseCall || (word == ":" && m_inHeader);
                 bool isUnary = (word == "&" && !isReference && !endsValue (m_last)) ||
                                word == "@" || word == "~" ||
                                (word == "-" && !endsValue (m_last)) ||

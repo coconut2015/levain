@@ -1,0 +1,88 @@
+// Nothing changes before all fields have a value, in whatever way.
+class Numbers
+{
+    int64[] values
+
+    void add (const int64 value)
+    {
+        this.values.append (value)
+    }
+}
+
+class Shape
+{
+    int64 x
+
+    virtual void move ()
+    {
+        this.x += 1
+    }
+}
+
+class Adding
+{
+    int64 x
+    const int64 y
+
+    Adding ()
+    {
+        this.x = 1
+        this.x += 1
+        this.y = 2
+    }
+}
+
+class Choosing
+{
+    int64 x
+    const int64 y
+
+    Choosing (const bool isLarge)
+    {
+        this.x = 1
+        if (isLarge)
+        {
+            this.x = 100
+        }
+        this.y = 2
+    }
+}
+
+class Filling
+{
+    int64[] values
+    Numbers numbers
+    const int64 y
+
+    Filling ()
+    {
+        this.values = []
+        this.values.append (1)
+        this.values[0] = 3
+        this.numbers = Numbers ([])
+        this.numbers.add (1)
+        for (int64& value in this.values)
+        {
+            value = 1
+        }
+        this.y = 2
+    }
+}
+
+class Square : Shape
+{
+    const int64 y
+
+    Square () : Shape (x: 1)
+    {
+        this.x = 2
+        this.y = 2
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+    }
+}

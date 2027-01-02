@@ -775,6 +775,12 @@ namespace levain
             collectInvariants (members);
             for (Node* member = members->firstChild; member != nullptr; member = member->next)
             {
+                if (member->isConstructor && member->lexeme.text != name.text)
+                {
+                    fail (member->lexeme, "wrong-name",
+                          "a constructor has the name of its class, '" + std::string (name.text) +
+                              "', and any other function has a type in front of its name");
+                }
                 if (member->kind == NodeKind::Function && !member->isStatic)
                 {
                     addThis (member, name);
@@ -1108,6 +1114,49 @@ namespace levain
             Node* result = node (NodeKind::Result, {}, {type});
             result->isConst = true;
             return makeFunction (prefix, modifiers, result, signature, contracts, body);
+        }
+
+        // it has the name of its class
+        [[cookcc::rule (member, "prefix modifiers TYPE '(' opt_parameters ')' base_call NEWLINE "
+                                "contracts block NEWLINE",
+                        args = (1, 2, 3, 5, 7, 9, 10))]]
+        Node*
+        constructor (Node* prefix, Node* modifiers, Lexeme name, Node* parameters, Node* base,
+                     Node* contracts, Node* body)
+        {
+            if (modifiers->isStatic || modifiers->isVirtual)
+            {
+                fail (name, "wrong-syntax", "only 'public' can stand before a constructor");
+            }
+            requireNoTemplate (prefix, "a constructor has no 'template' of its own");
+            Node* function = node (NodeKind::Function, name,
+                                   {prefix, parameters, node (NodeKind::Result), contracts, body});
+            function->isPublic = modifiers->isPublic;
+            function->isStatic = true;
+            function->isConstructor = true;
+            function->declaredType = base;
+            return function;
+        }
+
+        [[cookcc::rule (base_call, "")]]
+        Node*
+        noBaseCall ()
+        {
+            return nullptr;
+        }
+
+        [[cookcc::rule (base_call, "':' type_name '(' ')'", args = 2)]]
+        Node*
+        baseCall (Node* name)
+        {
+            return node (NodeKind::Call, {}, {name});
+        }
+
+        [[cookcc::rule (base_call, "':' type_name '(' call_arguments ')'", args = (2, 4))]]
+        Node*
+        baseCall (Node* name, Node* arguments)
+        {
+            return adopt (node (NodeKind::Call, {}, {name}), arguments);
         }
 
         // a function that other classes have to write

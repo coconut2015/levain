@@ -1,0 +1,39 @@
+// A message names a field as the program does, and not the variable that stands for it.
+class Base
+{
+    int64[] items
+
+    Base ()
+    {
+        this.items = [1]
+    }
+
+    virtual const int64 getSize () const
+        never throws
+    {
+        return this.items.length
+    }
+}
+
+class Derived : Base
+{
+    int64[] others
+    const int64 x
+
+    Derived () : Base ()
+    {
+        this.others = [2]
+        const int64[] items = this.items
+        const int64[] others = this.others
+        this.x = items.length + others.length
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Derived derived = Derived ()
+        print (derived.x)
+    }
+}

@@ -1,0 +1,3 @@
+constructors_classes.lev:8:9: error: a constructor can only use the fields of 'this', since a class that inherits from 'Shape' has not set its own ones yet [wrong-constructor]
+constructors_classes.lev:21:5: error: the constructor has to make the part of 'Shape' too, as in 'Square (...) : Shape (...)' [wrong-constructor]
+constructors_classes.lev:27:7: error: 'Shape' has a constructor, so 'Circle' needs one too, which calls it [wrong-constructor]

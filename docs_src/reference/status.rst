@@ -7,7 +7,7 @@ What works is described in the guide. This is what does not work yet.
 ``@when``, ``@config`` and annotations of libraries. The compiler says so when it finds
 one.
 
-**Not there yet:** constructors, critical sections, ``StringBuilder``, files and a standard library.
+**Not there yet:** ``StringBuilder``, files and a standard library.
 
 **Limits of what is there:**
 

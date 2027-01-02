@@ -16,9 +16,11 @@
 #include "program.hpp"
 
 #include "../runtime/levain_float.hpp"
+#include "constructors.hpp"
 #include "system.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -87,6 +89,37 @@ namespace levain
         return &m_instances.back ();
     }
 
+    /** Names a field in place of its variable in a constructor: 'this.name' for 'name_'. */
+    static std::string
+    nameFields (std::string message)
+    {
+        for (std::size_t start = message.find ('\''); start != std::string::npos;
+             start = message.find ('\'', start + 1))
+        {
+            std::size_t end = start + 1;
+            while (end < message.size () &&
+                   (std::isalnum ((unsigned char)message[end]) || message[end] == '_'))
+            {
+                ++end;
+            }
+            if (end == message.size () || (message[end] != '\'' && message[end] != '.'))
+            {
+                continue;
+            }
+            const std::string name = message.substr (start + 1, end - start - 1);
+            if (name == BASE_NAME)
+            {
+                message.replace (start + 1, name.size (), "this");
+            }
+            else if (name.size () > 1 && name.back () == '_')
+            {
+                message.replace (start + 1, name.size (),
+                                 "this." + name.substr (0, name.size () - 1));
+            }
+        }
+        return message;
+    }
+
     Diagnostic
     diagnoseInside (const Node* node, const char* name, std::string message)
     {
@@ -114,6 +147,7 @@ namespace levain
         {
             message.erase (at + 1, HIDDEN.size () - 1);
         }
+        message = nameFields (std::move (message));
         if (node->instance != nullptr)
         {
             const Symbol* source = node->instance->source;
@@ -939,6 +973,10 @@ namespace levain
         }
         if (value->kind == NodeKind::Call && value->symbol->kind == SymbolKind::Class)
         {
+            if (value->isWhole && value->declaredType != nullptr && isOwner (value->declaredType))
+            {
+                names.push_back (value->declaredType); // with all of its fields
+            }
             const Node* child = value->firstChild->next;
             for (const Symbol* field : value->symbol->fields)
             {

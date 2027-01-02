@@ -9,6 +9,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | File | What it does |
 |---|---|
 | `src/grammar.hpp` | Lexer and parser, as a class for cookcc-cpp. `src/levain_parser.hpp` is generated. |
+| `src/constructors.cpp` | Makes a static function of each constructor, right after the parser |
 | `src/module.cpp` | Module files, and the source files of a module |
 | `src/git.cpp` | Gets modules from Git, and checks their hash |
 | `library/system/` | The module `system`, written in Levain: `Iterator`, and `sort` and the like. `src/system.cpp` has the sources. A new file goes into `CMakeLists.txt` too. |
@@ -57,6 +58,10 @@ is now. This file has what they do not: the rules for changes, and where the lan
   somewhere else changes `CountFinder` in `src/facts.cpp` too. When in doubt, it counts.
 - **An array that can change has its inner arrays for itself**, also those in fields of its elements. `checkNewElement` and each assignment need a new value or a `copy` (`canChangeOthers`, `isFresh`), and
   `lv::fill` makes a copy for each element (`lv::duplicate`). So `rows[i].append (x)` changes nothing else. A new way to put something into an array has to keep that.
+- **A constructor is a static function that returns the object** (`src/constructors.cpp`, right after the parser). Each field is a variable with a `_` at its end until all have a value, and then
+  they are moved into the new object (`Node::isMovedOut`), which is the variable `this`. So nothing after that knows objects that are not finished. The part of the base class is an
+  object of its own, whose fields are moved out (`takeFromBase`). Therefore functions without a body have one in C++, which nobody can call: `requireNoVirtual` and `requireRelease` see to that.
+  If that part is `Releasable`, it is handed over as a whole (`getHandedOver`), since otherwise its `release` would run at the end of the constructor.
 - **An object of a class with `virtual` functions has one owner that can change it**, and is never cut off. In C++ it
   is in an `lv::Box`, and a parameter is a reference to the object itself.
 - **For a function that others can replace, only what is written counts.** Its facts say that it can do all that its

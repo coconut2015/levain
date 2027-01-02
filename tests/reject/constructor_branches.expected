@@ -1,0 +1,1 @@
+constructor_branches.lev:9:18: error: 'this.x' has no value here yet; each field gets one in a statement of its own, outside of any other block [wrong-constructor]

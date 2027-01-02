@@ -1,0 +1,2 @@
+constructors_hidden.lev:26:36: error: 'this' can change, so another name for its elements is not allowed; use 'copy' [missing-copy]
+constructors_hidden.lev:27:37: error: 'this.others' can change, so another name for its elements is not allowed; use 'copy' [missing-copy]

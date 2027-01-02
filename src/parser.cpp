@@ -15,6 +15,7 @@
  */
 #include "parser.hpp"
 
+#include "constructors.hpp"
 #include "grammar.hpp"
 #include "style.hpp"
 
@@ -26,5 +27,6 @@ namespace levain
         Grammar grammar (tree);
         grammar.yyParse ();
         checkStyle (tree.getSource ());
+        rewriteConstructors (tree);
     }
 }

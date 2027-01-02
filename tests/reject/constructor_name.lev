@@ -1,0 +1,9 @@
+class Box
+{
+    const int64 x
+
+    Bag (const int64 x)
+    {
+        this.x = x
+    }
+}

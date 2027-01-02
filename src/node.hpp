@@ -124,12 +124,26 @@ namespace levain
          * end.
          */
         bool isAdded = false;
+        /** Of a function: whether it is the constructor of its class. */
+        bool isConstructor = false;
+        /** Of a call: whether a constructor makes its object here, of all fields at once. */
+        bool isWhole = false;
+        /** Of a call: whether it makes the part of an object that its base class has. */
+        bool isBase = false;
+        // a variable of a constructor for a field, or for the part of the base class
+        bool isPartOfNew = false;
+        /** Whether nothing uses this name or field any more, so that an object can take it over. */
+        bool isMovedOut = false;
         bool isPublic = false;
         bool isStatic = false;
         bool isConst = false;
         /** Whether there are parentheses around an expression. */
         bool isInParentheses = false;
-        /** The type of the variable of a 'for', 'forall' or 'exists'. */
+        /**
+         * The type of the variable of a 'for', 'forall' or 'exists'. Also the base class of a
+         * class, and for the whole object of a constructor (isWhole) the name of the part of it
+         * that the base class has made.
+         */
         Node* declaredType = nullptr;
 
         // set for the code of a template with its types
@@ -170,7 +184,8 @@ namespace levain
         bool keepsRequired = false;
         /** Whether this is the whole object of a function that can change it, for others to use. */
         bool isWholeObject = false;
-        /** Whether this is the object of a function that only asks whether it is released. */
+        /** Whether this is the object of a function that only asks whether it is released, or a
+         * new one that is released since its constructor did not get to its end. */
         bool isAskedIfReleased = false;
         /** Whether the invariants of an object are proved here, where others could rely on them. */
         bool keepsInvariant = false;

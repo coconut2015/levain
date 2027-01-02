@@ -1,0 +1,79 @@
+// When all fields have a value, they move into the object. What refers to the old place is gone.
+class Box
+{
+    int64[] items
+
+    const int64[]& getItems () const
+        never throws
+    {
+        return this.items
+    }
+}
+
+class Holder
+{
+    Box box
+    const int64 x
+
+    Holder ()
+    {
+        this.box = Box ([7, 8])
+        const int64[] items = this.box.getItems ()
+        this.x = items.length
+        print (items.length)
+        this.box.items.append (1)
+    }
+}
+
+class Shelf
+{
+    const int64[] fixed
+    const int64 x
+
+    Shelf (const bool isLarge)
+    {
+        this.fixed = [5]
+        const int64[] same = this.fixed
+        this.x = isLarge ? 2 : 1
+        print (same[0])
+    }
+}
+
+class Base
+{
+    const Box box
+
+    Base ()
+    {
+        this.box = Box ([1])
+    }
+
+    virtual const int64 getSize () const
+        never throws
+    {
+        return this.box.items.length
+    }
+}
+
+class Derived : Base
+{
+    const int64 x
+
+    Derived () : Base ()
+    {
+        const int64[] items = this.box.getItems ()
+        this.x = items.length
+        print (items.length)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Holder holder = Holder ()
+        const Shelf shelf = Shelf (true)
+        const Derived derived = Derived ()
+        print (holder.x, holder.box.items.length, shelf.fixed[0], shelf.x, derived.getSize ())
+    }
+}

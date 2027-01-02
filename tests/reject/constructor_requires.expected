@@ -1,0 +1,1 @@
+constructor_requires.lev:7:18: error: the object is only there when the constructor has ended, so only 'ensures' can use 'this' [wrong-constructor]

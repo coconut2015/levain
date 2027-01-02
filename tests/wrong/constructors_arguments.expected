@@ -1,0 +1,2 @@
+constructors_arguments.lev:8:22: error: a variable that can change needs elements of its own; use 'copy' [missing-copy]
+constructors_arguments.lev:15:19: error: 'Box' takes 1 argument, not 2 [wrong-arguments]

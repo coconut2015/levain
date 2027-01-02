@@ -1,0 +1,4 @@
+constructors_bases.lev:32:5: error: the constructor has to make the part of 'Shape', and not of another class [wrong-constructor]
+constructors_bases.lev:60:5: error: the constructor has to make the part of 'Second' too, as in 'Third (...) : Second (...)' [wrong-constructor]
+constructors_bases.lev:80:5: error: 'Alone' has no base class, so leave out the ': ...' [wrong-constructor]
+constructors_bases.lev:52:7: error: 'First' has a constructor, so 'Second' needs one too, which calls it [wrong-constructor]

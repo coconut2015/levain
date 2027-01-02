@@ -777,39 +777,35 @@ namespace levain
                 open ();
                 close ();
                 line ("");
-                if (isComplete (symbol))
+                line ("lv::Object* copyTo (lv::Context& context) const override");
+                open ();
+                if (isImmutable (symbol))
                 {
-                    line ("lv::Object* copyTo (lv::Context& context) const override");
+                    line ("if (lv::Object* same = lv::countObject (context, *this))");
                     open ();
-                    if (isImmutable (symbol))
-                    {
-                        line ("if (lv::Object* same = lv::countObject (context, *this))");
-                        open ();
-                        line ("return same;");
-                        close ();
-                    }
-                    std::string copy =
-                        "lv::New<" + name + ">{context, 0" + copies + "}.box.release ();";
-                    if (getInvariants (symbol).empty ())
-                    {
-                        line ("return " + copy);
-                    }
-                    else
-                    {
-                        line ("auto* result = " + copy);
-                        line ("result->isBroken = isBroken;");
-                        line ("return result;");
-                    }
+                    line ("return same;");
                     close ();
                 }
+                std::string copy =
+                    "lv::New<" + name + ">{context, 0" + copies + "}.box.release ();";
+                if (getInvariants (symbol).empty ())
+                {
+                    line ("return " + copy);
+                }
+                else
+                {
+                    line ("auto* result = " + copy);
+                    line ("result->isBroken = isBroken;");
+                    line ("return result;");
+                }
+                close ();
                 for (const Symbol* function : m_program.functions)
                 {
                     if (function->isVirtual && function->owner == symbol)
                     {
                         line ((function->overridden == nullptr ? "virtual " : "") +
                               getMethod (function, "") +
-                              (function->overridden != nullptr ? " override" : "") +
-                              (function->isAbstract ? " = 0;" : ";"));
+                              (function->overridden != nullptr ? " override" : "") + ";");
                     }
                 }
                 for (const auto& [other, function] : symbol->entries)
@@ -884,24 +880,6 @@ namespace levain
             isOnlyPromise (const Symbol* symbol)
             {
                 return symbol->isInterface && !symbol->isUsed;
-            }
-
-            /** Whether a class has no function without a body, so that there are objects of it. */
-            static bool
-            isComplete (const Symbol* symbol)
-            {
-                std::set<std::string> known;
-                for (; symbol != nullptr; symbol = symbol->base)
-                {
-                    for (const auto& [name, member] : symbol->members)
-                    {
-                        if (known.insert (name).second && member->isAbstract)
-                        {
-                            return false;
-                        }
-                    }
-                }
-                return true;
             }
 
             void
@@ -1175,13 +1153,16 @@ namespace levain
                     // C++ goes on in the class that the object really has
                     line ("return v_this." + nameOfMethod (function) + " (" + others + ");");
                     close ();
-                    if (function->isAbstract)
-                    {
-                        return;
-                    }
                     line ("");
                     line (getMethod (function, "S_" + getId (function->owner->name) + "::"));
                     open ();
+                    if (function->isAbstract)
+                    {
+                        // a constructor makes an object of the base class, but only for its fields
+                        line ("std::abort ();");
+                        close ();
+                        return;
+                    }
                     line (std::string (function->parameters[0]->isMutable ? "" : "const ") + "S_" +
                           getId (function->owner->name) + "& v_this = *this;");
                     line ("(void)v_this;");
@@ -1924,9 +1905,11 @@ namespace levain
                         emitAssign (node);
                         break;
                     case NodeKind::CallStatement:
+                        emitLost (node);
                         line (value (node->firstChild) + ";");
                         break;
                     case NodeKind::Return:
+                        emitNewCheck (node);
                         if (node->firstChild != nullptr && keepsResult ())
                         {
                             emitResult (node);
@@ -1977,6 +1960,45 @@ namespace levain
                         break;
                     default:
                         break;
+                }
+            }
+
+            const Node* m_checkedNew = nullptr; // what a constructor returns, already checked
+
+            /**
+             * Checks the object that a constructor returns, if it has changed what the invariants
+             * read. It is a statement of its own, so that C++ still moves the object out.
+             */
+            void
+            emitNewCheck (const Node* node)
+            {
+                const Node* object = node->firstChild;
+                if (!node->isAdded || object == nullptr || !object->isWholeObject)
+                {
+                    return;
+                }
+                const std::string checks = checkInvariants (m_owner, object->keepsInvariant);
+                if (!checks.empty ())
+                {
+                    line (checks + ";");
+                }
+                m_checkedNew = object;
+            }
+
+            /**
+             * Before the object that a constructor did not get to return is released: if it does
+             * not keep its invariants, 'release' has to know that.
+             */
+            void
+            emitLost (const Node* node)
+            {
+                const Node* object = node->isAdded && node->firstChild->kind == NodeKind::Call
+                                         ? node->firstChild->firstChild->next
+                                         : nullptr;
+                if (object != nullptr && object->isAskedIfReleased && !m_isInRelease)
+                {
+                    line ("lv::markBroken (lv::object (v_this), [&] { " +
+                          checkInvariants (m_owner, false) + "; });");
                 }
             }
 
@@ -3106,14 +3128,22 @@ namespace levain
                 {
                     return "(" + mend + ", " + name + ")";
                 }
-                if (node->isWholeObject)
+                if (node->isWholeObject && node != m_checkedNew)
                 {
                     std::string checks = checkInvariants (m_owner, node->keepsInvariant);
                     checks += (checks.empty () || mend.empty () ? "" : ", ") + mend;
                     return checks.empty () ? name : "(" + checks + ", " + name + ")";
                 }
                 name = node->present ? "(*" + name + ")" : name;
-                return node->isLastUse ? "std::move (" + name + ")" : name;
+                return node->isLastUse ? "std::move (" + name + ")" : movedOut (node, name);
+            }
+
+            /** What a constructor has for a field goes into the object, without a copy. */
+            static std::string
+            movedOut (const Node* node, const std::string& name)
+            {
+                return node->isMovedOut && !isPlain (node->type) ? "std::move (" + name + ")"
+                                                                 : name;
             }
 
             std::string
@@ -3172,8 +3202,8 @@ namespace levain
                 std::string object = value (node->firstChild);
                 if (node->firstChild->type->is (TypeKind::Class))
                 {
-                    return objectOf (node->firstChild, object) + ".f_" +
-                           std::string (node->lexeme.text);
+                    return movedOut (node, objectOf (node->firstChild, object) + ".f_" +
+                                               std::string (node->lexeme.text));
                 }
                 const Type* type = node->firstChild->type;
                 if (type->is (TypeKind::Enum))

@@ -1,0 +1,5 @@
+6 9 1 5
+ab
+2 7
+constructors_invariants.lev:40: error: this does not hold: invariant this.low <= this.high
+exit code 1

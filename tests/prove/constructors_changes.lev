@@ -1,0 +1,83 @@
+// A constructor has to keep the invariants where others get the object, and at its end.
+class Span
+{
+    int64 from
+    int64 to
+    const int64[] marks
+
+    invariant this.from <= this.to
+
+    /// Proved.
+    Span (const int64 from)
+        requires from >= 0 and from < 100
+        ensures this.from == from + 1 and this.to == from + 1
+        never errors
+    {
+        this.from = from
+        this.to = from
+        this.marks = []
+        this.to += 1
+        this.from += 1
+    }
+
+    const int64 length () const
+        requires this.to < 1000 and this.from >= 0
+    {
+        return this.to - this.from
+    }
+}
+
+class Early
+{
+    int64 from
+    int64 to
+
+    invariant this.from <= this.to
+
+    /// Not proved: the whole object is used in the middle of a change.
+    Early (const int64 from)
+        requires from >= 0 and from < 100
+    {
+        this.from = from
+        this.to = from
+        this.from += 1
+        print (this.sum ())
+        this.to += 1
+    }
+
+    const int64 sum () const
+        requires this.from < 1000 and this.to < 1000 and this.from >= 0 and this.to >= 0
+    {
+        return this.to + this.from
+    }
+}
+
+class Late
+{
+    int64 from
+    const int64 to
+
+    invariant this.from <= this.to
+
+    /// Not proved: the object is returned in the middle of a change.
+    Late (const int64 from)
+        requires from >= 0 and from < 100
+    {
+        this.from = from
+        this.to = from
+        this.from += 1
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Span span = Span (3)
+        print (span.length ())
+        const Late late = Late (3)
+        print (late.from, late.to)
+        const Early early = Early (3)
+        print (early.from, early.to)
+    }
+}

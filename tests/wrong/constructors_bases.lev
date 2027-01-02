@@ -1,0 +1,91 @@
+// The part of the base class is made by the base class itself, and by nobody else.
+class Shape
+{
+    const int64 x
+
+    Shape (const int64 x)
+        requires x > 0
+    {
+        this.x = x
+    }
+
+    virtual void show () const
+    {
+        print (this.x)
+    }
+}
+
+class Other
+{
+    const int64 x
+
+    virtual void show () const
+    {
+        print (this.x)
+    }
+}
+
+class Square : Shape
+{
+    const int64 y
+
+    Square (const int64 y) : Other (x: y)
+    {
+        this.y = y
+    }
+}
+
+// Nothing says that 'First' has a constructor but the class in between.
+class First
+{
+    First ()
+    {
+        print ("first")
+    }
+
+    virtual void show () const
+    {
+        print ("shown")
+    }
+}
+
+class Second : First
+{
+}
+
+class Third : Second
+{
+    const int64 x
+
+    Third ()
+    {
+        this.x = 1
+    }
+}
+
+class Fourth : Second
+{
+    const int64 x
+
+    Fourth () : Second ()
+    {
+        this.x = 1
+    }
+}
+
+class Alone
+{
+    const int64 y
+
+    Alone (const int64 y) : Other (x: y)
+    {
+        this.y = y
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+    }
+}

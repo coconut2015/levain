@@ -1,0 +1,12 @@
+import constructors:Square
+import shapes:Secret
+
+class Main
+{
+    static void main ()
+    {
+        const Square square = Square (4)
+        const Secret secret = Secret (5)
+        print (square.side)
+    }
+}

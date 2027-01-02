@@ -1,0 +1,104 @@
+// If a constructor fails, the part of the base class is released by itself, so that has to work.
+import system:Releasable
+
+class Resource : Releasable
+{
+    bool isOpen
+
+    Resource ()
+    {
+        this.isOpen = true
+    }
+
+    virtual void finish () = 0
+
+    @overrides
+    const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    @overrides
+    void release ()
+    {
+        this.finish ()
+        this.isOpen = false
+    }
+}
+
+class Stream : Releasable
+{
+    const int64 number
+
+    @overrides
+    virtual const bool isReleased () const = 0
+
+    @overrides
+    virtual void release () = 0
+}
+
+class File : Stream
+{
+    bool isOpen
+
+    File () : Stream (number: 1)
+    {
+        this.isOpen = true
+    }
+
+    override const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    override void release ()
+    {
+        this.isOpen = false
+    }
+}
+
+/// The stream is complete, but not what it gets here.
+class Copied : Releasable
+{
+    const Listener listener
+    bool isOpen
+
+    Copied (const Listener listener)
+    {
+        this.listener = copy (listener)
+        this.isOpen = true
+    }
+
+    virtual const int64 getSize () const = 0
+        never throws
+
+    @overrides
+    const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    @overrides
+    void release ()
+    {
+        this.listener.hear (this)
+        this.isOpen = false
+    }
+}
+
+class Listener
+{
+    const int64 x
+
+    virtual void hear (const Copied copied) const
+    {
+        print (copied.isOpen, this.x)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+    }
+}

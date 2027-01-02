@@ -1,0 +1,1 @@
+constructor_twice.lev:9:14: error: 'this.x' has a value already, and can only change when all fields have one [wrong-constructor]

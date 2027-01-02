@@ -1,0 +1,5 @@
+constructors.lev:28:5: note: not proved: invariant this.low <= this.high, for this new object
+constructors.lev:29:9: note: not proved: this 'ensures' holds
+constructors.lev:49:9: note: not proved: this 'check' holds
+constructors.lev:56:15: note: not proved: 'Loose.raise' requires this.high < 100
+constructors.lev: proved 9 of 13 checks; the program makes the other 4 when it runs

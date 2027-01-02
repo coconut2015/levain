@@ -1,0 +1,80 @@
+// What a constructor takes from its arguments and hands on, and an object in a Context.
+import system:Context
+
+class Shop
+{
+    String[] names
+
+    Shop (const int64 count)
+        requires count >= 0
+    {
+        this.names = []
+        for (int64 i = 0; i < count; ++i)
+        {
+            this.names.append (String.concat ("x", "y"))
+        }
+    }
+}
+
+class Point
+{
+    const int64 x
+}
+
+class Box
+{
+    String name
+    const int64[] fixed
+    int64[] items
+    Point? corner
+    int64 last
+
+    Box (const String name, const int64[] fixed)
+    {
+        this.name = name
+        const String before = this.name
+        this.fixed = copy (fixed)
+        const int64[] same = this.fixed
+        this.items = [same.length, 2]
+        this.corner = Point (4)
+        this.last = 3
+        for (int64& item in this.items)
+        {
+            item += 1
+        }
+        this.items[0] += this.items.length
+        print (before, this.fixed.length, this.fixed[0])
+        this.name = String.concat (before, "?")
+        this.last += 1
+        print (before, this.name, this.fixed[0], this.items[0], this.last)
+    }
+
+    void set (const int64 x)
+    {
+        this.corner = Point (x)
+    }
+}
+
+class Main
+{
+    static void contexts ()
+    {
+        Context<Shop> shop = Context<Shop> (Shop (2))
+        @context (shop)
+        {
+            shop.getMutableContent ().names.append (String.concat ("a", "b"))
+        }
+        print (shop.getContent ().names.length)
+    }
+
+    static void main ()
+    {
+        Main.contexts ()
+        const int64[] fixed = [7, 8]
+        const String name = String.concat ("n", "m")
+        Box box = Box (name: name, fixed: fixed)
+        box.set (5)
+        box.items.append (1)
+        print (name, fixed[1], box.fixed[1], box.items.length)
+    }
+}

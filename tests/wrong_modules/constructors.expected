@@ -1,0 +1,2 @@
+src/Main.lev:9:31: error: 'shapes:Secret.Secret' is not public [not-public]
+src/Square.lev:10:21: error: 'constructors:Square.sizes' is not public [not-public]

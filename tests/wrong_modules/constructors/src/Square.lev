@@ -1,0 +1,18 @@
+import shapes:Shape
+
+class Square : Shape
+{
+    const int64 side
+
+    Square (const int64 side) : Shape ("square")
+    {
+        this.side = side
+        print (this.sizes.length)
+    }
+
+    override const int64 area () const
+        never throws
+    {
+        return this.side
+    }
+}

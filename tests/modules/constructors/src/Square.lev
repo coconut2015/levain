@@ -1,0 +1,19 @@
+import shapes:Shape
+
+class Square : Shape
+{
+    const int64 side
+
+    Square (const int64 side) : Shape ("square")
+        requires side > 0 and side < 1000
+        ensures this.side == side
+    {
+        this.side = side
+    }
+
+    override const int64 area () const
+        never throws
+    {
+        return this.side
+    }
+}
