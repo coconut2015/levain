@@ -61,8 +61,12 @@ class Same : Shape
     static const bool isLike (const Same same, const Shape other)
         never throws
     {
+        int64 size = 0
+        for (const Same one in [copy (same)])
+        {
+            size += one.size
+        }
         const int64 area = other.getArea ()
-        const int64 size = same.size
         return size == area and Same.isSmall (other)
     }
 

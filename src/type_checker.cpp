@@ -12595,34 +12595,69 @@ namespace levain
                 return result;
             }
 
-            /**
-             * Adds the variables that get such an object. Returns false if it goes somewhere that
-             * this does not follow.
-             */
-            static bool
+            /** Adds the variables that get such an object, in whatever way. */
+            static void
             addNames (const Node* node, const Symbol* owner, Names& names)
             {
-                const bool isLoop = node->kind == NodeKind::For || node->kind == NodeKind::ForAll ||
-                                    node->kind == NodeKind::Exists;
+                const auto isHeld = [&] (const Node* child)
+                {
+                    return child->kind != NodeKind::Block && canHold (child, owner, names);
+                };
+                const auto add = [&] (const Node* place)
+                {
+                    while (place->kind != NodeKind::Name && place->firstChild != nullptr)
+                    {
+                        // an object that a call hands out is a part of its first argument
+                        const bool isCall = place->kind == NodeKind::Call;
+                        const Node* object = isCall ? place->firstChild->next : nullptr;
+                        place = object != nullptr ? object : place->firstChild;
+                    }
+                    if (place->symbol != nullptr)
+                    {
+                        names.insert (place->symbol);
+                    }
+                };
+                bool isAnyHeld = false;
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    const bool isValue = child->kind != NodeKind::Block && child->next == nullptr;
-                    if (node->kind == NodeKind::Let && isValue && canHold (child, owner, names))
-                    {
-                        names.insert (node->symbol);
-                    }
-                    const bool isAssigned = node->kind == NodeKind::Assign && isValue;
-                    if (((isLoop && child->kind != NodeKind::Block) || isAssigned) &&
-                        canHold (child, owner, names))
-                    {
-                        return false;
-                    }
-                    if (!addNames (child, owner, names))
-                    {
-                        return false;
-                    }
+                    isAnyHeld = isAnyHeld || isHeld (child);
                 }
-                return true;
+                switch (isAnyHeld ? node->kind : NodeKind::Block)
+                {
+                    case NodeKind::Let:
+                    case NodeKind::For:
+                    case NodeKind::ForAll:
+                    case NodeKind::Exists:
+                        names.insert (node->symbol);
+                        break;
+                    case NodeKind::Assign:
+                        add (node->firstChild);
+                        break;
+                    case NodeKind::Call:
+                    {
+                        // what the call can change can get it too
+                        const bool isBuiltin = node->symbol->kind == SymbolKind::Builtin;
+                        const std::vector<Symbol*>& parameters = node->symbol->parameters;
+                        std::size_t i = 0;
+                        for (const Node* argument = node->firstChild->next; argument != nullptr;
+                             argument = argument->next)
+                        {
+                            if (isBuiltin ? i == 0
+                                          : i < parameters.size () && parameters[i]->isMutable)
+                            {
+                                add (argument);
+                            }
+                            ++i;
+                        }
+                        break;
+                    }
+                    default:
+                        break;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    addNames (child, owner, names);
+                }
             }
 
             /** What to look for in findVirtual. */
@@ -12645,10 +12680,7 @@ namespace levain
                 do
                 {
                     count = names.size ();
-                    if (!addNames (node, search.owner, names))
-                    {
-                        addAll (node, names);
-                    }
+                    addNames (node, search.owner, names);
                 } while (count != names.size ());
                 return findCall (node, names, search);
             }
@@ -12708,20 +12740,6 @@ namespace levain
                     }
                 }
                 return nullptr;
-            }
-
-            /** Adds all names, if nobody knows where the object goes. */
-            static void
-            addAll (const Node* node, Names& names)
-            {
-                if (node->symbol != nullptr && node->symbol->kind == SymbolKind::Variable)
-                {
-                    names.insert (node->symbol);
-                }
-                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
-                {
-                    addAll (child, names);
-                }
             }
 
             /** Adds the name of the result in a contract. */
