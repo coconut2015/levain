@@ -71,7 +71,7 @@ class Late
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Span span = Span (3)
         print (span.length ())
@@ -79,5 +79,6 @@ class Main
         print (late.from, late.to)
         const Early early = Early (3)
         print (early.from, early.to)
+        return 0
     }
 }
