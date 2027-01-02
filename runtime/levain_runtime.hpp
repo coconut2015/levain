@@ -2256,12 +2256,12 @@ namespace lv
         mutable T data[LENGTH];
 
         static Fixed
-        of (Context& context, const T& value)
+        of (Context& context, const T& value, Place line)
         {
             Fixed result;
             for (T& element : result.data)
             {
-                element = duplicate (context, value);
+                element = duplicate (context, value, line);
             }
             return result;
         }
@@ -2481,7 +2481,7 @@ namespace lv
         }
         // if there is no memory for all of it, what is there already is freed
         Slice<T> result (allocate<T> (context, count, line), 0, context);
-        result.fillWith (count, [&] (std::int64_t) { return duplicate (context, value); });
+        result.fillWith (count, [&] (std::int64_t) { return duplicate (context, value, line); });
         return result;
     }
 
@@ -2778,7 +2778,12 @@ namespace lv
     };
 
     /** Whether a value has arrays that can change, so that each element needs its own. */
-    template <class T> struct HasArrays : HasShareTo<T>
+    template <class T, class = void> struct HasArrays : std::false_type
+    {
+    };
+
+    /** A class says so itself, since only the compiler knows what is 'const' in it. */
+    template <class T> struct HasArrays<T, typename T::HasOwnArrays> : std::true_type
     {
     };
 
@@ -2801,11 +2806,11 @@ namespace lv
     /** One more value for an array whose elements are all the same at first. */
     template <class T>
     T
-    duplicate (Context& context, const T& value)
+    duplicate (Context& context, const T& value, Place line)
     {
         if constexpr (HasArrays<T>::value)
         {
-            return copy (context, value);
+            return copyAt (line, context, value);
         }
         else
         {

@@ -11055,26 +11055,6 @@ namespace levain
                        node->symbol->name != "visited";
             }
 
-            /** Whether something in a value can change without replacing it: an array, at any
-             * depth. */
-            static bool
-            hasChangingSlices (const Type* type)
-            {
-                if (!type->is (TypeKind::Class) || type->symbol->isOpen)
-                {
-                    return type->is (TypeKind::Optional) ? hasChangingSlices (type->element)
-                                                         : holdsSlices (type);
-                }
-                for (const Symbol* field : type->symbol->fields)
-                {
-                    if (field->isMutable && !field->isReference && hasChangingSlices (field->type))
-                    {
-                        return true;
-                    }
-                }
-                return false;
-            }
-
             /**
              * Whether changing a new value can change an array that something else has too. What is
              * in a 'const' field never changes, so it can be shared.

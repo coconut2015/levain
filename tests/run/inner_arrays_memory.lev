@@ -1,0 +1,54 @@
+// An error while 'array' copies its value for each element knows the place. What never changes is not copied.
+import system:Error
+
+@immutable
+class Names
+{
+    const int64[] values
+}
+
+class Holder
+{
+    const Names names
+    const String title
+}
+
+class Main
+{
+    @noAlloc
+    static const int64 share (const Names names)
+    {
+        const Names[2] same = array (2, names)
+        return same[1].values[0]
+    }
+
+    @noAlloc
+    static const int64 shareHolder (const Holder holder)
+    {
+        const Holder[2] same = array (2, holder)
+        return same[1].names.values[0]
+    }
+
+    static void main ()
+    {
+        const Names names = Names ([7, 8])
+        print (Main.share (names), Main.shareHolder (Holder (names: names, title: "a")))
+        try
+        {
+            @context (limit: 1MB)
+            {
+                const int64[][] rows = array (1000, array (1000, 0))
+                print (rows.length)
+            }
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+        @context (limit: 1MB)
+        {
+            const int64[20][] rows = array (20, array (10_000, 0))
+            print (rows[0].length)
+        }
+    }
+}
