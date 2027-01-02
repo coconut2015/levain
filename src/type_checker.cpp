@@ -12510,12 +12510,10 @@ namespace levain
                 {
                     Names names;
                     addResult (node, names);
-                    std::set<std::pair<const Symbol*, Names>> seen;
-                    const Symbol* found =
-                        node->kind != NodeKind::Ensures ? nullptr
-                        : addNames (node, constructor->owner, names)
-                            ? findVirtualOf (node, constructor->owner, names, seen)
-                            : findAnyVirtual (node, constructor->owner);
+                    Search search{constructor->owner};
+                    const Symbol* found = node->kind == NodeKind::Ensures
+                                              ? findVirtual (node, names, search)
+                                              : nullptr;
                     if (found != nullptr)
                     {
                         report (
@@ -12540,7 +12538,9 @@ namespace levain
                 }
                 for (const Symbol* owner : {constructor->owner, constructor->owner->base})
                 {
-                    if (owner == nullptr || owner->release == nullptr)
+                    // if each function has a body, no harm is done
+                    if (owner == nullptr || owner->release == nullptr ||
+                        findMissing (owner) == nullptr)
                     {
                         continue;
                     }
@@ -12552,15 +12552,18 @@ namespace levain
                     for (const Symbol* function :
                          {owner->release, asked->members.at (std::string (IS_RELEASED_NAME))})
                     {
-                        std::set<const Symbol*> seen{function};
-                        const Symbol* found = function->isAbstract
-                                                  ? function
-                                                  : findVirtual (function->node, owner, seen, true);
+                        Search search{owner, true};
+                        const Symbol* found =
+                            function->isAbstract
+                                ? function
+                                : findVirtual (function->node, {function->parameters[0]}, search);
                         if (found != nullptr)
                         {
-                            unsupported (constructor->node,
-                                         "a constructor here, since releasing a '" + owner->name +
-                                             "' needs '" + found->name + "', which has no body,");
+                            unsupported (
+                                constructor->node,
+                                "a constructor here, since releasing a '" + owner->name +
+                                    "' needs '" + found->name + "', which " +
+                                    (found->isAbstract ? "has no body," : "others can replace,"));
                         }
                     }
                 }
@@ -12633,60 +12636,84 @@ namespace levain
                 return true;
             }
 
-            /** The same as findVirtual, but only for these names. All other objects are complete.
+            /** What to look for in findVirtual. */
+            struct Search
+            {
+                const Symbol* owner;       // the class of the object that is not complete
+                bool isForRelease = false; // it can use its own functions, if they have a body
+                std::set<std::pair<const Symbol*, Names>> seen = {};
+            };
+
+            /**
+             * A function that others can replace, and that gets an object which is not complete.
+             * Nobody knows all that can replace it, so it does not matter what it does. All objects
+             * without these names are complete.
              */
             static const Symbol*
-            findVirtualOf (const Node* node, const Symbol* owner, const Names& names,
-                           std::set<std::pair<const Symbol*, Names>>& seen)
+            findVirtual (const Node* node, Names names, Search& search)
+            {
+                std::size_t count;
+                do
+                {
+                    count = names.size ();
+                    if (!addNames (node, search.owner, names))
+                    {
+                        addAll (node, names);
+                    }
+                } while (count != names.size ());
+                return findCall (node, names, search);
+            }
+
+            static const Symbol*
+            findCall (const Node* node, const Names& names, Search& search)
             {
                 const Symbol* called = getCalled (node);
                 if (called != nullptr && node->kind == NodeKind::Call)
                 {
-                    Names inner;
-                    const Node* argument = node->firstChild->next;
-                    for (const Symbol* parameter : called->parameters)
+                    std::vector<bool> isHeld;
+                    for (const Node* argument = node->firstChild->next; argument != nullptr;
+                         argument = argument->next)
                     {
-                        if (argument == nullptr)
-                        {
-                            break;
-                        }
-                        if (canHold (argument, owner, names))
-                        {
-                            inner.insert (parameter);
-                        }
-                        argument = argument->next;
+                        isHeld.push_back (canHold (argument, search.owner, names));
                     }
-                    const Symbol* found = nullptr;
-                    if (!inner.empty () && (called->isVirtual || called->owner->isInterface) &&
-                        inner.count (called->parameters.front ()) != 0 &&
-                        isA (owner, called->owner))
+                    if (std::find (isHeld.begin (), isHeld.end (), true) != isHeld.end ())
                     {
-                        found = findOwn (owner, called);
-                    }
-                    else if (!inner.empty () && seen.emplace (called, inner).second)
-                    {
+                        if (called->isVirtual || called->owner->isInterface)
+                        {
+                            const Node* object = node->firstChild->next;
+                            const bool isOwn = isHeld.front () && isA (search.owner, called->owner);
+                            const Symbol* own = isOwn ? findOwn (search.owner, called) : called;
+                            const bool isThisOne = isOwn && isThis (object);
+                            if (!search.isForRelease || !isThisOne || own->isAbstract)
+                            {
+                                return own;
+                            }
+                            called = own; // the object has exactly this class
+                        }
+                        Names inner;
+                        for (std::size_t i = 0; i < called->parameters.size (); ++i)
+                        {
+                            if (i >= isHeld.size () || isHeld[i])
+                            {
+                                inner.insert (called->parameters[i]);
+                            }
+                        }
                         if (!isPlain (called->type))
                         {
                             addResult (called->node, inner); // it can be a part of an argument
                         }
-                        std::size_t count = 0;
-                        bool isFollowed = true;
-                        while (isFollowed && count != inner.size ())
+                        if (search.seen.emplace (called, inner).second)
                         {
-                            count = inner.size ();
-                            isFollowed = addNames (called->node, owner, inner);
+                            if (const Symbol* found = findVirtual (called->node, inner, search))
+                            {
+                                return found;
+                            }
                         }
-                        found = isFollowed ? findVirtualOf (called->node, owner, inner, seen)
-                                           : findAnyVirtual (called->node, owner);
-                    }
-                    if (found != nullptr)
-                    {
-                        return found;
                     }
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    if (const Symbol* found = findVirtualOf (child, owner, names, seen))
+                    if (const Symbol* found = findCall (child, names, search))
                     {
                         return found;
                     }
@@ -12694,11 +12721,18 @@ namespace levain
                 return nullptr;
             }
 
-            static const Symbol*
-            findAnyVirtual (const Node* node, const Symbol* owner)
+            /** Adds all names, if nobody knows where the object goes. */
+            static void
+            addAll (const Node* node, Names& names)
             {
-                std::set<const Symbol*> seen;
-                return findVirtual (node, owner, seen);
+                if (node->symbol != nullptr && node->symbol->kind == SymbolKind::Variable)
+                {
+                    names.insert (node->symbol);
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    addAll (child, names);
+                }
             }
 
             /** Adds the name of the result in a contract. */
@@ -12729,44 +12763,6 @@ namespace levain
                     }
                 }
                 return called;
-            }
-
-            /** A function that objects of a class can replace, and that is called from here. */
-            static const Symbol*
-            findVirtual (const Node* node, const Symbol* owner, std::set<const Symbol*>& seen,
-                         bool isOnlyAbstract = false)
-            {
-                const Symbol* called = getCalled (node);
-                if (called != nullptr && called->kind == SymbolKind::Function)
-                {
-                    if (called->owner != nullptr &&
-                        (called->isVirtual || called->owner->isInterface) &&
-                        isA (owner, called->owner))
-                    {
-                        const Symbol* own = findOwn (owner, called);
-                        if (!isOnlyAbstract || own->isAbstract)
-                        {
-                            return own;
-                        }
-                        called = own;
-                    }
-                    if (called->node != nullptr && seen.insert (called).second)
-                    {
-                        if (const Symbol* found =
-                                findVirtual (called->node, owner, seen, isOnlyAbstract))
-                        {
-                            return found;
-                        }
-                    }
-                }
-                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
-                {
-                    if (const Symbol* found = findVirtual (child, owner, seen, isOnlyAbstract))
-                    {
-                        return found;
-                    }
-                }
-                return nullptr;
             }
 
             /** The constructor of a base class has to run for each object. */

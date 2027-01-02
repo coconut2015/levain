@@ -119,6 +119,93 @@ class Resource : Releasable
     }
 }
 
+/// It only uses another object that is complete, and functions that have a body.
+class Stream : Releasable
+{
+    const Size size
+    bool isOpen
+
+    Stream (const int64 count)
+    {
+        this.size = FixedSize (count)
+        this.isOpen = true
+    }
+
+    virtual const int64 getCount () const = 0
+        never throws
+
+    virtual const String getTitle () const
+        never throws
+    {
+        return "stream"
+    }
+
+    @overrides
+    const bool isReleased () const
+        never throws
+    {
+        return not this.isOpen
+    }
+
+    @overrides
+    void release ()
+    {
+        if (this.isOpen)
+        {
+            print ("release", this.getTitle (), this.size.getCount ())
+            this.isOpen = false
+        }
+    }
+}
+
+class Size
+{
+    virtual const int64 getCount () const = 0
+        never throws
+}
+
+class FixedSize : Size
+{
+    const int64 count
+
+    FixedSize (const int64 count)
+    {
+        this.count = count
+    }
+
+    override const int64 getCount () const
+        never throws
+    {
+        return this.count
+    }
+}
+
+class TextStream : Stream
+{
+    const String text
+
+    TextStream (const String text) : Stream (text.byteLength)
+    {
+        if (text.byteLength == 0)
+        {
+            throw SmallException (message: "empty")
+        }
+        this.text = text
+    }
+
+    override const int64 getCount () const
+        never throws
+    {
+        return this.text.byteLength
+    }
+
+    override const String getTitle () const
+        never throws
+    {
+        return this.text
+    }
+}
+
 class SmallException : Exception
 {
 }
@@ -180,6 +267,18 @@ class Main
         catch (const SmallException exception)
         {
             print (exception.getMessage ())
+        }
+        for (const String text in ["abc", ""])
+        {
+            try
+            {
+                const TextStream stream = TextStream (text)
+                print (stream.getCount ())
+            }
+            catch (const SmallException exception)
+            {
+                print (exception.getMessage ())
+            }
         }
         return 0
     }

@@ -57,6 +57,45 @@ class File : Stream
     }
 }
 
+/// The stream is complete, but not what it gets here.
+class Copied : Releasable
+{
+    const Listener listener
+    bool isOpen
+
+    Copied (const Listener listener)
+    {
+        this.listener = copy (listener)
+        this.isOpen = true
+    }
+
+    virtual const int64 getSize () const = 0
+        never throws
+
+    @overrides
+    const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    @overrides
+    void release ()
+    {
+        this.listener.hear (this)
+        this.isOpen = false
+    }
+}
+
+class Listener
+{
+    const int64 x
+
+    virtual void hear (const Copied copied) const
+    {
+        print (copied.isOpen, this.x)
+    }
+}
+
 class Main
 {
     static const int32 main (const String[] arguments)
