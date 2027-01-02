@@ -482,24 +482,24 @@ namespace
                       << "\nThis is a bug in levain. Use --no-proof to go on without proofs.\n";
             return 2;
         }
+        std::size_t unproved = program.unproved.size ();
+        if (results)
+        {
+            // also if something is wrong that only the prover finds
+            results->proved = program.provedCount;
+            results->checks = program.provedCount + unproved;
+            if (options.command == "check" && !options.isStrict)
+            {
+                results->unproved = program.unproved;
+            }
+        }
         if (report (program.diagnostics) != 0)
         {
             return 1;
         }
-        std::size_t unproved = program.unproved.size ();
         if (results)
         {
-            results->proved = program.provedCount;
-            results->checks = program.provedCount + unproved;
-            if (options.isStrict)
-            {
-                return report (program.unproved);
-            }
-            if (options.command == "check")
-            {
-                results->unproved = program.unproved;
-            }
-            return 0;
+            return options.isStrict ? report (program.unproved) : 0;
         }
         if (options.command == "check" || options.isStrict)
         {

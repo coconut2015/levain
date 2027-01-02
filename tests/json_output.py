@@ -72,6 +72,21 @@ PROMISE = '''class Main
 }
 '''
 
+BROKEN = '''class Main
+{
+    static const int64 next (const int64 value)
+        never errors
+    {
+        return value + 1
+    }
+
+    static void main ()
+    {
+        print (Main.next (1))
+    }
+}
+'''
+
 TESTS = '''class Main
 {
     @test
@@ -119,7 +134,7 @@ class Main
 '''
 
 with tempfile.TemporaryDirectory() as directory:
-    for name, text in {"sum": SUM, "mistakes": MISTAKES, "promise": PROMISE, "tests": TESTS, "order": ORDER,
+    for name, text in {"sum": SUM, "mistakes": MISTAKES, "promise": PROMISE, "tests": TESTS, "order": ORDER, "broken": BROKEN,
                        "empty": "class Main\n{\n    static void main ()\n    {\n    }\n}\n",
                        "syntax": "class Main\n{\n    void f( )\n    {\n    }\n}\n"}.items():
         (Path(directory) / f"{name}.lev").write_text(text)
@@ -141,6 +156,9 @@ with tempfile.TemporaryDirectory() as directory:
     expect("a note", ask(directory, 0, "check", "promise.lev", "--no-proof")["notes"],
            [{"file": "promise.lev", "line": 4, "column": 15, "name": "not-proved",
              "text": "'never errors' is not checked without proofs"}])
+    answer = ask(directory, 1, "check", "broken.lev")
+    expect("a broken promise", [error["name"] for error in answer["errors"]], ["broken-promise"])
+    expect("what the prover knows then", (answer["proved"], answer["checks"], len(answer["unproved"])), (0, 1, 1))
     expect("a mistake", ask(directory, 1, "check", "mistakes.lev"),
            {"errors": [{"file": "mistakes.lev", "line": 7, "column": 25, "name": "unknown-name",
                         "text": "there is nothing named 'missing'"}], "notes": []})
