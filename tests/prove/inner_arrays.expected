@@ -1,0 +1,9 @@
+inner_arrays.lev:23:9: note: not proved: this 'ensures' holds
+inner_arrays.lev:35:29: note: not proved: there is such an element
+inner_arrays.lev:48:9: note: not proved: this 'check' holds
+inner_arrays.lev:59:9: note: not proved: this 'check' holds
+inner_arrays.lev:79:14: note: not proved: these are different elements
+inner_arrays.lev:86:14: note: not proved: 'Main.rows' requires table[i].length == table[j].length
+inner_arrays.lev:87:16: note: not proved: there is such an element
+inner_arrays.lev:87:29: note: not proved: there is such an element
+inner_arrays.lev: proved 61 of 69 checks; the program makes the other 8 when it runs

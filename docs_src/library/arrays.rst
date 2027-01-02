@@ -262,7 +262,25 @@ As in C++, the first brackets are those of the outer array, so they have the sam
      - An array with a cap, whose elements are arrays of any length
 
 A ``?`` ends such a group: an ``int64[2]?[3]`` has 3 elements, and each is an ``int64[2]`` or ``null``.
-``rows[i][j]`` can change if the inner array has
-a fixed length.
 
-*Planned:* changing an array inside an array.
+The inner arrays change in their place, at any depth, and also in a field of an element, as in ``rows[i].cells``:
+
+.. literalinclude:: ../../tests/docs/inner_arrays.lev
+   :start-after: // [change]
+   :end-before: // [change end]
+   :dedent: 4
+
+``array (rows, array (columns, 0))`` makes a new inner array for each row.
+
+An array that can change has its inner arrays for itself. So what goes into it is new, or a ``copy``:
+
+.. literalinclude:: ../../tests/docs/inner_arrays.lev
+   :start-after: // [own]
+   :end-before: // [own end]
+   :dedent: 4
+
+- Otherwise, a change of one row would also change the other one, as in Java or Python. Without ``copy``, it is an error.
+- What is taken out, as with ``removeLast ()``, was only in there. So it can change without a ``copy``.
+- ``fill`` and ``resize`` only work for elements without arrays that can change, since they put the same value into several places.
+- One call can change two rows, as in ``Main.move (from: &table[i], to: &table[j])``. That ``i`` and ``j`` differ is proved, or checked when the program runs.
+- In a ``@parallel`` loop over the rows, each round can change the elements of its row, but not its length.

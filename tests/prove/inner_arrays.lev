@@ -1,0 +1,89 @@
+/// What the prover knows about arrays in arrays, and what it must not claim.
+class Main
+{
+    /// Right: only this row changes.
+    static void setOne (int64[][] table, const int64 row, const int64 other)
+        requires row >= 0 and row < table.length
+        requires other >= 0 and other < table.length
+        requires row != other
+        requires table[row].length > 0
+        requires table[other].length > 0
+        ensures table[row][0] == 7
+        ensures table[other][0] == old (table[other][0])
+    {
+        table[row][0] = 7
+    }
+
+    /// Wrong: both can be the same row.
+    static void setSame (int64[][] table, const int64 row, const int64 other)
+        requires row >= 0 and row < table.length
+        requires other >= 0 and other < table.length
+        requires table[row].length > 0
+        requires table[other].length > 0
+        ensures table[other][0] == old (table[other][0])
+    {
+        table[row][0] = 7
+    }
+
+    /// Right, and then wrong: the length of one row says nothing about another one.
+    static const int64 lengths (int64[][] table)
+        requires table.length == 2
+    {
+        table[0].append (3)
+        const int64 last = table[0][table[0].length - 1]
+        check (last == 3)
+        const int64 first = table[1][0]
+        return first
+    }
+
+    /// Right: each row is a copy. Wrong: the last check.
+    static void make ()
+    {
+        int64[][] table = array (3, array (2, 0))
+        table[1][1] = 5
+        check (table[0][1] == 0)
+        check (table[2].length == 2)
+        table[2].clear ()
+        check (table[1].length == 2)
+        check (table[2].length == 2)
+    }
+
+    /// Wrong: after the loop, nobody knows how long the rows are.
+    static void loop (int64[][] table)
+        requires table.length == 1 and table[0].length == 1
+    {
+        for (int64[]& row in table)
+        {
+            row.append (1)
+        }
+        check (table[0].length == 1)
+    }
+
+    static void swap (int64[] left, int64[] right)
+        requires left.length == right.length
+    {
+        for (int64 i = 0; i < left.length; ++i)
+            invariant left.length == right.length
+        {
+            const int64 value = left[i]
+            left[i] = right[i]
+            right[i] = value
+        }
+    }
+
+    /// Wrong: both can be the same, which the program checks.
+    static void rows (int64[][] table, const int64 i, const int64 j)
+        requires i >= 0 and i < table.length and j >= 0 and j < table.length
+        requires table[i].length == table[j].length
+    {
+        Main.swap (left: &table[i], right: &table[j])
+    }
+
+    static void main ()
+    {
+        int64[][] table = [[1], [2]]
+        Main.setOne (&table, row: 0, other: 1)
+        Main.rows (&table, i: 0, j: 1)
+        print (table[0][0], table[1][0])
+    }
+}

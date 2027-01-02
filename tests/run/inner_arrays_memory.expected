@@ -1,0 +1,4 @@
+7 7
+the context reached its limit
+inner_arrays_memory.lev:50: error: the context reached its limit
+exit code 1

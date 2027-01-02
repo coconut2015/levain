@@ -8511,10 +8511,6 @@ namespace levain
                 }
                 if (isMutable)
                 {
-                    if (holdsSlices (type->element) && !isOpen (type->element))
-                    {
-                        unsupported (values, "changing an array inside an array");
-                    }
                     changes = {requireMutable (values)};
                 }
                 bool isName = values->kind == NodeKind::Name && !isMutable;
@@ -8955,10 +8951,6 @@ namespace levain
                 }
                 const Symbol* next = findInherited (getClass (type), "next");
                 requireElementType (node, next->type);
-                if (isMutable && holdsSlices (next->type) && !isOpen (next->type))
-                {
-                    unsupported (values, "changing an array inside an array");
-                }
 
                 // no name in a program has a '_', and that of the element is there only once
                 static std::set<std::string> names;
@@ -11058,30 +11050,9 @@ namespace levain
                 {
                     return true; // only what cannot change has other names, and is never returned
                 }
-                // what is taken out of an array can share its own arrays with other elements
+                // what is taken out of an array was only in there
                 return node->symbol->kind == SymbolKind::Builtin && !isSliceCall (node) &&
-                       !takesOut (node) && node->symbol->name != "visited" &&
-                       (node->symbol->name != "array" || isFresh (node->lastChild));
-            }
-
-            /** Whether something in a value can change without replacing it: an array, at any
-             * depth. */
-            static bool
-            hasChangingSlices (const Type* type)
-            {
-                if (!type->is (TypeKind::Class) || type->symbol->isOpen)
-                {
-                    return type->is (TypeKind::Optional) ? hasChangingSlices (type->element)
-                                                         : holdsSlices (type);
-                }
-                for (const Symbol* field : type->symbol->fields)
-                {
-                    if (field->isMutable && !field->isReference && hasChangingSlices (field->type))
-                    {
-                        return true;
-                    }
-                }
-                return false;
+                       node->symbol->name != "visited";
             }
 
             /**
@@ -11315,7 +11286,6 @@ namespace levain
                     return getRoot (place)->symbol; // 'const' is for what somebody writes
                 }
                 const Node* node = place;
-                bool isElement = false;
                 std::vector<const Symbol*> path;
                 while (node->kind == NodeKind::Member || node->kind == NodeKind::Index ||
                        isReferenceCall (node))
@@ -11343,12 +11313,6 @@ namespace levain
                             fail (place, "cannot-change",
                                   "a part made with 'slice' is only for reading");
                         }
-                        // the elements of a T[SIZE] are where it is itself
-                        if (!isPath (node->firstChild) && !isFixed (node->firstChild->type))
-                        {
-                            unsupported (place, "changing an element of an array inside an array");
-                        }
-                        isElement = true;
                     }
                     else if (!node->firstChild->type->is (TypeKind::Class))
                     {
@@ -11415,11 +11379,6 @@ namespace levain
                         fail (place, "wrong-loop",
                               "'" + node->symbol->name + "' cannot change in a loop over it");
                     }
-                }
-                // an object that others inherit from never shares its arrays
-                if (isElement && holdsSlices (place->type) && !isOpen (place->type))
-                {
-                    unsupported (place, "changing an array inside an array");
                 }
                 return node->symbol;
             }
@@ -13662,7 +13621,7 @@ namespace levain
                         requireElement (value, element);
                     }
                     requireNoReferences (value, m_program.getSlice (element));
-                    requireOneEach (value, element);
+                    requireOneEach (value, element, false); // it makes a copy for each
                     requireNoAlias (value, element);
                     requireNoSlice (value);
                     requireCopy (value, false);
@@ -13707,10 +13666,6 @@ namespace levain
                 {
                     fail (slice, "cannot-change", "a part made with 'slice' is only for reading");
                 }
-                if (!isPath (slice) && !isFixed (type))
-                {
-                    unsupported (slice, "'" + name + "' for an array inside an array");
-                }
                 m_isReserve = name == "reserve";
                 attemptReserve (slice);
                 Node* argument = slice->next;
@@ -13718,9 +13673,14 @@ namespace levain
                 {
                     if (parameter == "value" || parameter == "others")
                     {
-                        if (name == "fill" || name == "resize" || name == "appendAll")
+                        if (name == "fill" || name == "resize")
                         {
-                            requireOneEach (argument, type->element);
+                            requireOneEach (argument, type->element,
+                                            hasChangingSlices (type->element));
+                        }
+                        if (name == "appendAll")
+                        {
+                            requireOneEach (argument, type->element, false);
                         }
                         checkNewElement (slice, argument,
                                          parameter == "value" ? type->element : type);
@@ -13734,14 +13694,18 @@ namespace levain
                 return takesOut (node) ? type->element : m_nothing;
             }
 
-            /** Checks that the elements of an array do not all become the same object. */
+            /**
+             * Checks that the elements of an array do not all become the same object, or share an
+             * array that can change.
+             */
             void
-            requireOneEach (const Node* value, const Type* element)
+            requireOneEach (const Node* value, const Type* element, bool isShared)
             {
-                if (holdsOpen (element))
+                if (holdsOpen (element) || isShared)
                 {
                     fail (value, "wrong-type",
-                          "each element needs an object of its own, so add them one by one");
+                          std::string ("each element needs an ") + (isShared ? "array" : "object") +
+                              " of its own, so add them one by one");
                 }
             }
 
@@ -13785,6 +13749,12 @@ namespace levain
                 }
                 addDestination (value, Destination{m_target, nullptr, nullptr, m_targetArray});
                 requireNoAlias (value, element);
+                // so nothing else has the arrays in an array that can change
+                if (hasChangingSlices (element) && canChangeOthers (value))
+                {
+                    fail (value, "missing-copy",
+                          "an array that can change needs elements of its own; use 'copy'");
+                }
                 if (type == element)
                 {
                     requireCopy (value, true);

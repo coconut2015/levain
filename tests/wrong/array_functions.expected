@@ -13,7 +13,6 @@ array_functions.lev:27:27: error: expected int64[], but this is int64 [wrong-typ
 array_functions.lev:28:16: error: the result of this call, of type int64?, is not used [unused-result]
 array_functions.lev:29:36: error: expected int64, but this is int64?; check that it is not null first [may-be-null]
 array_functions.lev:30:38: error: '==' does not work for Account [wrong-type]
-array_functions.lev:31:18: error: 'clear' for an array inside an array is not supported yet [not-supported]
 array_functions.lev:32:26: error: 'lists' can change, so another name for its elements is not allowed; use 'copy' [missing-copy]
 array_functions.lev:33:31: error: this copies an object, so write 'copy (...)' [missing-copy]
 array_functions.lev:35:24: error: this copies an object, so write 'copy (...)' [missing-copy]

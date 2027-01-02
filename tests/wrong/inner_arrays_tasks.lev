@@ -1,0 +1,23 @@
+/// Tasks and the rows of a table.
+class Main
+{
+    static void grow (int64[][] table)
+    {
+        table[0].append (1)
+    }
+
+    static void share (int64[][] table)
+    {
+        tasks
+        {
+            start Main.grow (&table)
+            table[1][0] = 1
+        }
+    }
+
+    static void main ()
+    {
+        int64[][] table = [[1], [2]]
+        Main.share (&table)
+    }
+}

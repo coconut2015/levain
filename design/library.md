@@ -209,8 +209,8 @@ the result, since it is another one in each run. That equal keys add the same ca
 written as a contract of one object. It is in the documentation, and `levain test` gets a function that checks it for a list of values.
 
 **Containers can be in each other**, such as a `HashMap<String, int64[]>` or a `HashMap<String, TreeMap<int64, String>>`. Storing and reading works today. An inner one should change in its place, as in
-`orders.getMutable (name).append (order)`, without a copy. That does not work yet, since containers keep their elements in arrays, and an array inside an array cannot change there, also not in a field of an element (section 11). So
-this comes first.
+`orders.getMutable (name).append (order)`, without a copy. That works since arrays
+in arrays can change in place (section 11).
 
 **The contracts need a word for what is in a map.** The prover sees an object as a plain value, but does not know what a map means. At first, only the
 size and `containsKey` are in the contracts: after `put (key, value)`, `containsKey (key)` holds, and `size ()` is at most one larger. More comes
@@ -603,7 +603,7 @@ stops the program at that place, and not somewhere else later. What may change i
 | A template that asks for an interface | keys of a `HashMap` and a `TreeMap` | not designed |
 | A result that is a part of `this`, or `null` | `find` | not designed |
 | `Releasable` in arrays and as `T?` | a list of connections | not designed |
-| A `T[]` in an array that changes in place, also in a field of an element | tables, and an array as the value in a map | not designed. It comes first, since so much needs it |
+| A `T[]` in an array that changes in place, also in a field of an element | tables, and an array as the value in a map | built ([syntax.md](syntax.md)) |
 | Results that are a part of an argument, and slices that change | a row or a block of a large array | not designed |
 | A program that is asked to end stops the tasks of `main` | servers | not designed, belongs into [threads.md](threads.md) |
 | Functions of number types that are written in Levain | `int64.parse` | not designed, small |
@@ -623,7 +623,7 @@ A class that contains itself is not needed for the library, since trees can be i
 
 Each step is one pull request or a few. Steps 1 to 6 of [threads.md](threads.md) come before all of them, and so do steps 1 to 3 of [agents.md](agents.md). Its step 7, tasks that cost no thread, comes together with the network.
 
-1. **What the language needs**: arrays in arrays that change in place first, then constructors, `changes only`, templates that ask for an interface, functions of number types in Levain, a part or `null` as a result, and `Releasable` in arrays. Each that is not designed gets a design of its own first.
+1. **What the language needs**: arrays in arrays that change in place (done), then constructors, `changes only`, templates that ask for an interface, functions of number types in Levain, a part or `null` as a result, and `Releasable` in arrays. Each that is not designed gets a design of its own first.
 2. **Texts, `TreeMap`, `TreeSet`, `PriorityQueue` and `ArrayDeque`.** They need no C. `int128` comes here too.
 3. **`@unsafe` and `@native`**, with the limits that are open and the separate memory. `Math`, the clock and `SecureRandom` are the first users, and then `HashMap` and `HashSet`, which need a random start.
 4. **Files**, input and output, `Console`, `Program`, `Process`, time and random numbers.

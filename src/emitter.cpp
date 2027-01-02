@@ -993,6 +993,11 @@ namespace levain
                     line ("return S_" + getId (symbol->name) + "{" + shared + "};");
                     close ();
                 }
+                if (hasChangingSlices (symbol->type))
+                {
+                    line ("");
+                    line ("using HasOwnArrays = void;");
+                }
                 close (";");
             }
 
@@ -3663,8 +3668,8 @@ namespace levain
                 }
                 if (name == "array" && isFixed (node->type))
                 {
-                    return typeOf (node->type) + "::of (" +
-                           value (first->next, node->type->element) + ")";
+                    return typeOf (node->type) + "::of (" + context (node->context) + ", " +
+                           value (first->next, node->type->element) + ", " + lineOf (node) + ")";
                 }
                 if (name == "array")
                 {

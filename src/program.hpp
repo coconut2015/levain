@@ -789,6 +789,12 @@ namespace levain
     /** Whether a value of the type contains a slice, whose elements can change. */
     bool holdsSlices (const Type* type);
 
+    /**
+     * Whether something in a value can change without replacing it: an array, at any depth. What is
+     * in a 'const' field never changes, and so nothing in an '@immutable' object.
+     */
+    bool hasChangingSlices (const Type* type);
+
     /** Whether a value has a link in it, which has to stay in its context. */
     bool holdsLinks (const Type* type);
 

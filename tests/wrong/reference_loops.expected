@@ -2,5 +2,4 @@ reference_loops.lev:18:44: error: a part that can change is only handed out for 
 reference_loops.lev:22:39: error: a part that can change is only handed out for one statement, and a loop is longer; use a result with 'const' and '&' to read it, or make the loop in a function of its class [wrong-loop]
 reference_loops.lev:33:34: error: 'fixed' cannot change, since it is 'const' [cannot-change]
 reference_loops.lev:43:13: error: 'accounts' cannot change in a loop over it [wrong-loop]
-reference_loops.lev:46:34: error: changing an array inside an array is not supported yet [not-supported]
 reference_loops.lev:52:21: error: 'account' cannot change, since it is 'const' [cannot-change]

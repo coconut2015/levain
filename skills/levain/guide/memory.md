@@ -4,6 +4,8 @@ Nothing is freed by hand, and there is no garbage collector. A text or an array 
 
 - **An object is a value with one owner that can change it.** Another one that can change is made with `copy (x)`.
 - Two `const` names can share an object or an array without a copy. Texts are always shared.
+- **An array that can change has its inner arrays for itself.** So `table.append (copy (row))`, and then `table[i][j] = 1` and `table[i].append (1)` change only
+  that row. `array (rows, array (columns, 0))` makes a table.
 - **`@immutable` in front of a class says that its objects never change.** All fields and functions in it are `const`. Then a `copy` in the same
   context only counts, however large its arrays are. Use it for what many places keep, such as a parsed file.
 - **`&` at a call says that the function changes the variable**: `f (&total)`. The object in front of a dot needs none.

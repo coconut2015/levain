@@ -2426,4 +2426,25 @@ namespace levain
         }
         return false;
     }
+
+    bool
+    hasChangingSlices (const Type* type)
+    {
+        if (type->is (TypeKind::Optional) || isFixed (type))
+        {
+            return hasChangingSlices (type->element);
+        }
+        if (!type->is (TypeKind::Class) || type->symbol->isOpen)
+        {
+            return holdsSlices (type);
+        }
+        for (const Symbol* field : type->symbol->fields)
+        {
+            if (field->isMutable && !field->isReference && hasChangingSlices (field->type))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 }
