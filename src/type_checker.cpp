@@ -540,7 +540,7 @@ namespace levain
                 {
                     if (alias != nullptr && endsWith (own, ending) != endsWith (name, ending))
                     {
-                        fail (alias, "unknown-name",
+                        fail (alias, "wrong-name",
                               endsWith (own, ending)
                                   ? "'" + std::string (name) + "' has no name that ends in '" +
                                         ending + "', so the other name cannot either"
