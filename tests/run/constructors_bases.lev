@@ -161,7 +161,7 @@ class Main
         print (file.name, file.getSize ())
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Square square = Square (5)
         const Point point = copy (square.getPoint ())
@@ -181,5 +181,6 @@ class Main
         {
             print (exception.getMessage ())
         }
+        return 0
     }
 }
