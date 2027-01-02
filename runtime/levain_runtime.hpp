@@ -2794,6 +2794,14 @@ namespace lv
         }
     }
 
+    /** The object can be of a class that is not '@immutable', but nobody can change it here. */
+    template <class T>
+    Box<T>
+    share (Context& context, const Box<T>& value)
+    {
+        return canCount (context, &wholeOf (*value)) ? value : copy (context, value);
+    }
+
     template <class T>
     Slice<T>
     share (Context& context, const Slice<T>& slice)

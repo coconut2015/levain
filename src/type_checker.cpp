@@ -463,9 +463,13 @@ namespace levain
                 }
                 for (const auto& [name, member] : symbol->members)
                 {
-                    if (member->kind == SymbolKind::Function && member->owner == symbol &&
-                        !member->parameters.empty () && member->parameters[0]->name == "this" &&
-                        member->parameters[0]->isMutable)
+                    if (member->kind != SymbolKind::Function || member->owner != symbol ||
+                        member->node->isStatic)
+                    {
+                        continue;
+                    }
+                    // a template has no parameters with types, but it says 'const' too
+                    if (!member->node->firstChild->next->firstChild->isConst)
                     {
                         report (member->node, "wrong-immutable",
                                 "an '@immutable' object never changes, so write 'const' after "

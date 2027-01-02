@@ -99,6 +99,29 @@ class Box : Sized
     }
 }
 
+/// The functions are templates.
+@immutable
+class Mapping
+{
+    const int64 size
+
+    template <T>
+    const T first (const T value)
+    {
+        return value
+    }
+
+    void each (const int64 (const int64) use)
+    {
+        print (use (this.size))
+    }
+
+    static const int64 getLimit ()
+    {
+        return 1
+    }
+}
+
 @immutable
 interface Growing
 {
