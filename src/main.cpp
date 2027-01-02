@@ -35,6 +35,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -357,6 +358,34 @@ namespace
         }
         return "";
     }
+
+    /** Sends the output of this process, and of those that it starts, to the error output. */
+    class OutputAsErrors
+    {
+    public:
+        OutputAsErrors ()
+        {
+            std::cout.flush ();
+            m_output = fcntl (STDOUT_FILENO, F_DUPFD_CLOEXEC, 3);
+            if (m_output < 0 || dup2 (STDERR_FILENO, STDOUT_FILENO) < 0)
+            {
+                throw std::runtime_error ("cannot keep the output of the C++ compiler apart");
+            }
+        }
+
+        OutputAsErrors (const OutputAsErrors&) = delete;
+        OutputAsErrors& operator= (const OutputAsErrors&) = delete;
+
+        ~OutputAsErrors ()
+        {
+            std::cout.flush ();
+            dup2 (m_output, STDOUT_FILENO);
+            close (m_output);
+        }
+
+    private:
+        int m_output;
+    };
 
     /** Writes a page of the guide, which is for the version of this compiler. */
     int
@@ -734,14 +763,17 @@ namespace
             options.hasCoverage || !options.coverageFile.empty () || !options.covers.empty ();
         TemporaryDirectory directory;
         std::filesystem::path executable = directory.path / "tests";
+        std::optional<OutputAsErrors> others;
+        if (results)
+        {
+            others.emplace (); // the compiler can write something too
+        }
         int status = compileProgram (program, sources, options, executable);
+        others.reset ();
         if (status != 0)
         {
-            if (results)
-            {
-                report (sources.name, "compiler-failed", "the C++ compiler failed");
-            }
-            return status;
+            return results ? report (sources.name, "compiler-failed", "the C++ compiler failed")
+                           : status;
         }
         levain::Coverage coverage (program);
         for (const std::string& place : options.covers)
@@ -1375,7 +1407,7 @@ main (int argc, char* argv[])
             results.emplace ();
         }
         int status = process (options);
-        if (results && (status <= 1 || !results->errors.empty ()))
+        if (results && status <= 1)
         {
             levain::writeJson (std::cout, *results);
         }

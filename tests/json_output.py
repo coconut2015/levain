@@ -1,6 +1,7 @@
 # What 'levain check --json' and 'levain test --json' write.
 # usage: json_output.py <levain>
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -10,8 +11,9 @@ levain = str(Path(sys.argv[1]).resolve())
 failed = False
 
 
-def run(directory, *words):
-    return subprocess.run([levain, *words], cwd=directory, text=True, stdin=subprocess.DEVNULL, capture_output=True,
+def run(directory, *words, compiler=None):
+    variables = dict(os.environ, **({"CXX": compiler} if compiler else {}))
+    return subprocess.run([levain, *words], cwd=directory, env=variables, text=True, stdin=subprocess.DEVNULL, capture_output=True,
                           timeout=150)
 
 
@@ -159,6 +161,19 @@ with tempfile.TemporaryDirectory() as directory:
            [{"name": "wrong-option", "text": "no test has the name 'nothing'"}])
     expect("no tests", ask(directory, 1, "test", "sum.lev")["errors"],
            [{"name": "no-tests", "text": "there is no function with '@test'"}])
+
+    # a compiler that writes into its output, and one that fails
+    script = Path(directory) / "compiler.sh"
+    script.write_text(f'#!/bin/sh\necho compiling\nexec {os.environ.get("CXX") or "c++"} "$@"\n')
+    script.chmod(0o755)
+    result = run(directory, "test", "tests.lev", "--json", compiler=str(script))
+    expect("with a loud compiler", (result.returncode, len(json.loads(result.stdout)["tests"])), (1, 3))
+    expect("what it wrote", "compiling" in result.stderr, True)
+    for code in (2, 1, 77):
+        script.write_text(f"#!/bin/sh\necho compiling\nexit {code}\n")
+        result = run(directory, "test", "tests.lev", "--json", compiler=str(script))
+        expect(f"a compiler that ends with {code}", (result.returncode, json.loads(result.stdout)["errors"]),
+               (1, [{"name": "compiler-failed", "text": "the C++ compiler failed"}]))
 
     for words in (["run", "sum.lev"], ["facts", "sum.lev"], ["test", "tests.lev", "--coverage"],
                   ["test", "tests.lev", "--covers", "Main.main"], ["guide", "tasks"]):
