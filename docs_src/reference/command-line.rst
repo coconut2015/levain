@@ -77,7 +77,7 @@ Without a file, the command is about the module that the current directory is in
      - Writes what the tests reach in the format of LCOV
    * - ``--json``
      - Writes the answer of ``query`` as JSON, or what ``check`` and ``test`` find. See
-       :ref:`messages-as-json`
+       :ref:`below <messages-as-json>`
    * - ``--path <directory>``
      - Where a module is in the repository, for ``add``
    * - ``--for-tests``
