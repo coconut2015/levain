@@ -12510,7 +12510,7 @@ namespace levain
                 for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
                 {
                     Names names;
-                    addResult (node, names);
+                    addResult (node, Hold::Itself, names);
                     Search search{constructor->owner};
                     const Symbol* found = node->kind == NodeKind::Ensures
                                               ? findVirtual (node, names, search)
@@ -12557,7 +12557,8 @@ namespace levain
                         const Symbol* found =
                             function->isAbstract
                                 ? function
-                                : findVirtual (function->node, {function->parameters[0]}, search);
+                                : findVirtual (function->node,
+                                               {{function->parameters[0], Hold::Itself}}, search);
                         if (found != nullptr)
                         {
                             unsupported (
@@ -12578,39 +12579,67 @@ namespace levain
                        (owner->base != nullptr && hasVirtual (owner->base));
             }
 
-            /** Names that can stand for an object that is not complete. */
-            using Names = std::set<const Symbol*>;
+            /** How a value can have an object that is not complete. */
+            enum class Hold
+            {
+                Nothing,
+                Itself, // it is the object, or a copy of it
+                Inside  // it can also have the object in a field or as an element
+            };
 
-            /** Whether a value can have such an object in it. Its fields are complete. */
-            bool
-            canHold (const Node* node, const Symbol* owner, const Names& names)
+            /** Names that can stand for such an object, or for something that has it. */
+            using Names = std::map<const Symbol*, Hold>;
+
+            /** Notes what a name can have, next to what is known about it. */
+            static void
+            hold (Names& names, const Symbol* symbol, Hold value)
+            {
+                Hold& known = names.emplace (symbol, Hold::Nothing).first->second;
+                known = std::max (known, value);
+            }
+
+            /** How a value can have such an object. The fields of the object itself are complete.
+             */
+            Hold
+            findHold (const Node* node, const Symbol* owner, const Names& names)
             {
                 if (node->type != nullptr && isPlain (node->type))
                 {
-                    return false;
+                    return Hold::Nothing;
                 }
-                const auto isObject = [&] (const Node* part)
+                if (node->kind == NodeKind::Name)
                 {
-                    return part->kind == NodeKind::Name && names.count (part->symbol) != 0;
-                };
-                if (node->kind == NodeKind::Member && isObject (node->firstChild) &&
-                    node->firstChild->type->is (TypeKind::Class) &&
-                    isA (owner, node->firstChild->type->symbol))
-                {
-                    return false;
+                    const auto found = names.find (node->symbol);
+                    return found == names.end () ? Hold::Nothing : found->second;
                 }
                 const Symbol* called = getCalled (node);
                 if (called != nullptr && node->kind == NodeKind::Call)
                 {
                     const Names inner = getHeld (node, called, owner, names);
-                    return !inner.empty () && canReturn (called, owner, inner);
+                    return inner.empty () ? Hold::Nothing : findReturned (called, owner, inner);
                 }
-                bool result = isObject (node);
+                Hold result = Hold::Nothing;
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    result = result || canHold (child, owner, names);
+                    result = std::max (result, findHold (child, owner, names));
                 }
-                return result;
+                if (result == Hold::Nothing)
+                {
+                    return result;
+                }
+                if (node->kind == NodeKind::Member)
+                {
+                    const Type* type = node->firstChild->type;
+                    const bool isComplete = result == Hold::Itself && type->is (TypeKind::Class) &&
+                                            isA (owner, type->symbol);
+                    return isComplete ? Hold::Nothing : Hold::Inside;
+                }
+                const bool isCopy = node->kind == NodeKind::Call && node->symbol != nullptr &&
+                                    node->symbol->kind == SymbolKind::Builtin &&
+                                    node->symbol->name == "copy";
+                const bool isSame = isCopy || node->kind == NodeKind::Argument ||
+                                    node->kind == NodeKind::Conditional;
+                return isSame ? result : Hold::Inside;
             }
 
             /** The parameters of a function that get such an object in a call. */
@@ -12622,71 +12651,68 @@ namespace levain
                 const Node* argument = call->firstChild->next;
                 for (const Symbol* parameter : called->parameters)
                 {
-                    if (argument == nullptr || canHold (argument, owner, names))
+                    const Hold held =
+                        argument == nullptr ? Hold::Inside : findHold (argument, owner, names);
+                    if (held != Hold::Nothing)
                     {
-                        result.insert (parameter);
+                        hold (result, parameter, held);
                     }
                     argument = argument == nullptr ? nullptr : argument->next;
                 }
                 return result;
             }
 
-            std::set<const Symbol*> m_asked; // the functions that canReturn is looking at
+            std::set<const Symbol*> m_asked; // the functions that findReturned is looking at
 
-            /** Whether a function can return such an object, if it is in these parameters. */
-            bool
-            canReturn (const Symbol* function, const Symbol* owner, Names names)
+            /** How a function can return such an object, if it is in these parameters. */
+            Hold
+            findReturned (const Symbol* function, const Symbol* owner, Names names)
             {
                 const Node* body = function->node->lastChild;
                 if (function->isVirtual || function->owner->isInterface ||
                     body->kind != NodeKind::Block || !m_asked.insert (function).second)
                 {
-                    return true;
+                    return Hold::Inside;
                 }
                 addAllNames (body, owner, names);
-                const bool result = hasReturn (body, owner, names);
+                const Hold result = findReturn (body, owner, names);
                 m_asked.erase (function);
                 return result;
             }
 
-            bool
-            hasReturn (const Node* node, const Symbol* owner, const Names& names)
+            Hold
+            findReturn (const Node* node, const Symbol* owner, const Names& names)
             {
                 if (node->kind == NodeKind::Return)
                 {
-                    return node->firstChild != nullptr && canHold (node->firstChild, owner, names);
+                    return node->firstChild == nullptr ? Hold::Nothing
+                                                       : findHold (node->firstChild, owner, names);
                 }
+                Hold result = Hold::Nothing;
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    if (hasReturn (child, owner, names))
-                    {
-                        return true;
-                    }
+                    result = std::max (result, findReturn (child, owner, names));
                 }
-                return false;
+                return result;
             }
 
             /** The same as addNames, until there are no more. */
             void
             addAllNames (const Node* node, const Symbol* owner, Names& names)
             {
-                std::size_t count;
+                Names before;
                 do
                 {
-                    count = names.size ();
+                    before = names;
                     addNames (node, owner, names);
-                } while (count != names.size ());
+                } while (before != names);
             }
 
             /** Adds the variables that get such an object, in whatever way. */
             void
             addNames (const Node* node, const Symbol* owner, Names& names)
             {
-                const auto isHeld = [&] (const Node* child)
-                {
-                    return child->kind != NodeKind::Block && canHold (child, owner, names);
-                };
-                const auto add = [&] (const Node* place)
+                const auto add = [&] (const Node* place, Hold held)
                 {
                     while (place->kind != NodeKind::Name && place->firstChild != nullptr)
                     {
@@ -12694,43 +12720,61 @@ namespace levain
                         const bool isCall = place->kind == NodeKind::Call;
                         const Node* object = isCall ? place->firstChild->next : nullptr;
                         place = object != nullptr ? object : place->firstChild;
+                        held = Hold::Inside;
                     }
                     if (place->symbol != nullptr)
                     {
-                        names.insert (place->symbol);
+                        hold (names, place->symbol, held);
                     }
                 };
-                bool isAnyHeld = false;
+                Hold held = Hold::Nothing;
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    isAnyHeld = isAnyHeld || isHeld (child);
+                    if (child->kind != NodeKind::Block)
+                    {
+                        held = std::max (held, findHold (child, owner, names));
+                    }
                 }
-                switch (isAnyHeld ? node->kind : NodeKind::Block)
+                switch (held != Hold::Nothing ? node->kind : NodeKind::Block)
                 {
                     case NodeKind::Let:
                     case NodeKind::For:
                     case NodeKind::ForAll:
                     case NodeKind::Exists:
-                        names.insert (node->symbol);
+                        hold (names, node->symbol, held);
                         break;
                     case NodeKind::Assign:
-                        add (node->firstChild);
+                        add (node->firstChild, held);
                         break;
                     case NodeKind::Call:
                     {
                         // what the call can change can get it too
-                        const bool isBuiltin = node->symbol->kind == SymbolKind::Builtin;
-                        const std::vector<Symbol*>& parameters = node->symbol->parameters;
-                        std::size_t i = 0;
-                        for (const Node* argument = node->firstChild->next; argument != nullptr;
-                             argument = argument->next)
+                        const Node* first = node->firstChild->next;
+                        if (node->symbol->kind == SymbolKind::Builtin)
                         {
-                            if (isBuiltin ? i == 0
-                                          : i < parameters.size () && parameters[i]->isMutable)
+                            // such as 'append', which puts the others into the first one
+                            for (const Node* argument = first == nullptr ? nullptr : first->next;
+                                 argument != nullptr; argument = argument->next)
                             {
-                                add (argument);
+                                if (findHold (argument, owner, names) != Hold::Nothing)
+                                {
+                                    add (first, Hold::Inside);
+                                }
                             }
-                            ++i;
+                            break;
+                        }
+                        const Node* argument = first;
+                        for (const Symbol* parameter : node->symbol->parameters)
+                        {
+                            if (argument == nullptr)
+                            {
+                                break;
+                            }
+                            if (parameter->isMutable)
+                            {
+                                add (argument, Hold::Inside);
+                            }
+                            argument = argument->next;
                         }
                         break;
                     }
@@ -12786,10 +12830,13 @@ namespace levain
                             called = own; // the object has exactly this class
                             inner = getHeld (node, called, search.owner, names);
                         }
-                        if (!isPlain (called->type) && canReturn (called, search.owner, inner))
+                        const Hold returned = isPlain (called->type)
+                                                  ? Hold::Nothing
+                                                  : findReturned (called, search.owner, inner);
+                        if (returned != Hold::Nothing)
                         {
                             // it can be a part of an argument
-                            addResult (called->node->firstChild->next->next->next, inner);
+                            addResult (called->node->firstChild->next->next->next, returned, inner);
                         }
                         if (search.seen.emplace (called, inner).second)
                         {
@@ -12812,15 +12859,15 @@ namespace levain
 
             /** Adds the name of the result in contracts. */
             static void
-            addResult (const Node* node, Names& names)
+            addResult (const Node* node, Hold held, Names& names)
             {
                 if (node->kind == NodeKind::Name && node->lexeme.text == "result")
                 {
-                    names.insert (node->symbol);
+                    hold (names, node->symbol, held);
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    addResult (child, names);
+                    addResult (child, held, names);
                 }
             }
 

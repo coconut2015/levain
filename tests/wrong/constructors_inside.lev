@@ -1,0 +1,62 @@
+// Another object that has the new one in it is complete, but not what is in its fields.
+class Shape
+{
+    const int64 size
+    const Shape[] others
+
+    static const bool isFine (const Shape shape, const int64 depth)
+        never throws
+    {
+        if (depth == 0)
+        {
+            return true
+        }
+        const Shape holder = Circle (size: 1, others: [copy (shape)])
+        return holder.others.length == 0 or holder.others[0].getArea () > 0
+    }
+
+    Shape (const int64 size, const Shape[] others, const int64 depth)
+        ensures Shape.isFine (shape: this, depth: depth)
+    {
+        this.size = size
+        this.others = copy (others)
+    }
+
+    virtual const int64 getArea () const = 0
+        never throws
+}
+
+class Circle : Shape
+{
+    Circle (const int64 size, const Shape[] others) : Shape (size: size, others: others, depth: 0)
+    {
+    }
+
+    override const int64 getArea () const
+        never throws
+    {
+        return this.size
+    }
+}
+
+class Square : Shape
+{
+    Square () : Shape (size: 2, others: [], depth: 1)
+    {
+    }
+
+    override const int64 getArea () const
+        never throws
+    {
+        return this.size
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Square square = Square ()
+        print (square.getArea ())
+    }
+}
