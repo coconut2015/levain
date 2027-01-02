@@ -88,6 +88,8 @@ text in the error output and no JSON.
 - **wrong-override**: The function does not fit to the one that it replaces, or a mark is missing: `override` for a base class, and
   `@overrides` for an interface.
 - **wrong-interface**: This is no interface, or the class does not have it.
+- **missing-interface**: A template asks for a type with an interface, as in `template <K : Comparable<K>>`, and this type does not have it.
+  A class of yours gets it with `@implements (Comparable<Account>)` and its functions. `float64`, `bool` and arrays cannot have one.
 - **wrong-template**: The types or constants in the `<...>` are wrong, or nothing says which ones are meant.
 - **wrong-lambda**: A lambda is one expression for a parameter that is a function. It changes nothing and throws nothing.
 - **wrong-immutable**: An object of an `@immutable` class never changes, so each field and each function in it is `const`.

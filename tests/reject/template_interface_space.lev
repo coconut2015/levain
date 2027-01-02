@@ -1,0 +1,5 @@
+// The ":" has a space on both sides, as after the name of a class.
+template <K: Comparable<K>>
+class Box
+{
+}

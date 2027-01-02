@@ -1,0 +1,33 @@
+import asking:Hidden
+import asking:Secret
+import system:Comparable
+
+/// Others cannot know what these ask for.
+template <K : Hidden, V : Comparable<V>>
+public class Table
+{
+    const K key
+    const V value
+
+    template <T : Hidden>
+    public static const int64 getSum (const T first)
+        never throws
+    {
+        return first.getSecret ()
+    }
+
+    template <T : Comparable<Secret>>
+    public static const int64 compare (const T first)
+        never throws
+    {
+        return first.compareTo (Secret (1))
+    }
+
+    /// Only for this module.
+    template <T : Hidden>
+    static const int64 getOwn (const T first)
+        never throws
+    {
+        return first.getSecret ()
+    }
+}

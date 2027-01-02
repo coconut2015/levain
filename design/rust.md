@@ -47,8 +47,7 @@ and of the standard library only what most programs need.
 
 In the order in which programs need them most:
 
-1. **A template that asks for an interface**, such as a `T` that is `Comparable`. In Rust these are trait bounds. Without it, a mistake
-   is only found with the types of a caller, and a map with keys of any type has no clear contract.
+1. **A template that asks for an interface** is done: `template <K : Comparable<K>, V>`. Unlike a trait bound in Rust, it does not limit what the template uses.
 2. **A class that contains itself**, as with `Box`: a list whose node has the next one, or a tree with a left and a right side. `Node? next` is an
    error today. It works with `Node[] children`, or with a base class that has `virtual` functions. There is one owner and no cycle, so this is much easier than the next point.
 3. **Data with cycles or parents that changes**: graphs, and trees whose nodes know their parent. Rust uses `Weak`, `RefCell` or an arena with

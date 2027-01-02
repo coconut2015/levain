@@ -44,6 +44,7 @@ namespace levain
                          node = node->next)
                     {
                         checkDeclaration (node);
+                        checkAsked (node, node);
                     }
                 }
                 for (const Symbol* symbol : m_program.classes)
@@ -97,6 +98,91 @@ namespace levain
                     checkBase (node->symbol);
                     checkClass (node->symbol);
                 }
+            }
+
+            /** Checks that others know the interfaces that a public class and its functions ask
+             * for. */
+            void
+            checkAsked (const Node* node, const Node* owner)
+            {
+                if (!node->isPublic ||
+                    (node->kind != NodeKind::Class && node->kind != NodeKind::Function))
+                {
+                    return;
+                }
+                for (const Node* line = node->firstChild->firstChild; line != nullptr;
+                     line = line->next)
+                {
+                    for (const Node* parameter = line->firstChild;
+                         line->kind == NodeKind::Template && parameter != nullptr;
+                         parameter = parameter->next)
+                    {
+                        if (parameter->declaredType != nullptr)
+                        {
+                            requireKnown (parameter->declaredType, owner);
+                        }
+                    }
+                }
+                for (const Node* member = node->firstChild->next;
+                     node->kind == NodeKind::Class && member != nullptr; member = member->next)
+                {
+                    checkAsked (member, node);
+                }
+            }
+
+            /**
+             * Checks the interface that a template asks for, and the types and constants in it.
+             *
+             * @param   owner
+             *          the class that the template is or is in, whose constants need no class
+             */
+            void
+            requireKnown (const Node* type, const Node* owner)
+            {
+                const Symbol* symbol = type->symbol;
+                if (type->kind == NodeKind::TypeName && symbol != nullptr &&
+                    !symbol->node->isPublic)
+                {
+                    reportUnknown (type, symbol->name);
+                }
+                if (type->kind == NodeKind::Name)
+                {
+                    requireKnownConstant (type, owner, owner->symbol->name);
+                }
+                if (type->kind == NodeKind::Member && type->firstChild->symbol != nullptr)
+                {
+                    for (symbol = type->firstChild->symbol; symbol != nullptr;
+                         symbol = symbol->base)
+                    {
+                        requireKnownConstant (type, symbol->node, symbol->name);
+                    }
+                }
+                for (const Node* child = type->firstChild; child != nullptr; child = child->next)
+                {
+                    requireKnown (child, owner);
+                }
+            }
+
+            /** Checks a constant, if this is the class that has it. */
+            void
+            requireKnownConstant (const Node* use, const Node* owner, const std::string& name)
+            {
+                for (const Node* member = owner->firstChild->next; member != nullptr;
+                     member = member->next)
+                {
+                    if (member->kind == NodeKind::Const && !member->isPublic &&
+                        member->lexeme.text == use->lexeme.text)
+                    {
+                        reportUnknown (use, name + "." + std::string (use->lexeme.text));
+                    }
+                }
+            }
+
+            void
+            reportUnknown (const Node* node, const std::string& name)
+            {
+                report (node, "not-public",
+                        "'" + name + "' is not public, so others cannot know what this asks for");
             }
 
             /**

@@ -1,0 +1,58 @@
+// What stands after the ':' of a type of a template is an interface.
+import system:Comparable
+
+class Plain
+{
+    const int64 number
+}
+
+template <T : Plain>
+class First
+{
+    const T value
+}
+
+template <T : int64>
+class Second
+{
+    const T value
+}
+
+template <K, V : K>
+class Third
+{
+    const K key
+    const V value
+}
+
+template <T : Missing<T>>
+class Fourth
+{
+    const T value
+}
+
+template <T : Comparable>
+class Fifth
+{
+    const T value
+}
+
+template <T : Comparable<Missing>>
+class Sixth
+{
+    const T value
+}
+
+class Main
+{
+    template <T : Plain>
+    static void show (const T value)
+    {
+        print (1)
+    }
+
+    static const int32 main (const String[] arguments)
+    {
+        return 0
+    }
+}

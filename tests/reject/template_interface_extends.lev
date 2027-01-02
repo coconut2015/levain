@@ -1,0 +1,5 @@
+// It is a ":", as at a class, and not the word of Java.
+template <K extends Comparable<K>>
+class Box
+{
+}

@@ -1473,6 +1473,22 @@ public static T sum (const T[SIZE] values)
   `copy (item)`. For types that are always copied, all three are the value itself.
 - Something without `const` has to change for one of the types, and not for all.
 
+**Decided:** a template can ask for an interface, with the same `:` as a class:
+
+```
+template <K : Comparable<K>, V>
+public class TreeMap
+```
+
+- Rust, Kotlin and Swift write it like that. The form of C++20, `template <Comparable K>`, would look like a constant of the type `Comparable`. `extends`
+  of Java would be a second word for what `:` says at a class.
+- **The error is at the use of the template**, and names the interface that is missing. A class has one only if it says so.
+- **It is a promise of the type, and no limit for the template.** As in C++20, and not as in Rust, the template can still use something else that
+  its types have, which is then checked for each type.
+- It is one interface for each type. Several need a sign that the `,` cannot be, so this waits until a program needs it.
+- **Integers, `char` and `String` have `Comparable`** without naming it, as functions in `system:Comparisons`. Floating point does not have it, since NaN has no
+  place in an order. `compareTo` gives an `int64`, and the prover knows for numbers what it means.
+
 **A container has to keep what it is given.** So a function can leave new memory, or an argument, in an object that it can
 change. Both belong to the context that is the current one in the call. So the compiler infers which parameters
 can get such memory, and at each call the object has to live in the current context. For a virtual function that is
@@ -1879,7 +1895,6 @@ has its own tables, so its parser has to show it again before any program is cha
 - Arrays of objects that have to be released, and `T?` for them
 - What a GUI needs beyond inheritance: how an override calls the function that it replaces, whether there is
   `protected`, and how a widget refers to its parent, which is a case for the links in [contexts.md](contexts.md)
-- How a template asks for an interface, such as a `T` that is `Comparable`
 - Graphs, and objects that others also refer to. [contexts.md](contexts.md) has links for them
 - Maps, sets, files and the rest of a standard library. [library.md](library.md) has the design.
 - `int128` and `uint128`. **Decided:** they come later, as types of the compiler, with the same operators and rules as `int64`. They are

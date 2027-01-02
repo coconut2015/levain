@@ -49,6 +49,44 @@ A template can also leave a value open, which is known when compiling:
   value of an ``enum`` has to be a literal, also behind the name of a constant.
 - For a function it follows from the arguments too, as in ``const Block<T, SIZE> block``.
 
+.. _asks-for-interface:
+
+Asking for an interface
+-----------------------
+
+A template can say what it needs from a type, with an interface after a ``:``. It is the same sign as in ``class Book : Sized``:
+
+.. literalinclude:: ../../tests/docs/template_interfaces.lev
+   :start-after: // [template]
+   :end-before: // [template end]
+   :dedent: 4
+
+Here ``T`` can only be a type that has the interface ``Comparable``, so that two of its values can be compared. Any other type is an error where somebody uses the
+template:
+
+.. code-block:: text
+
+   main.lev:30:22: error: 'Lists.findFirst' needs a 'T' that is 'system:Comparable<float64>', and float64 is not,
+       since NaN has no place in an order [missing-interface]
+
+- **A class has the interface if it says so**, with ``@implements`` or after its ``:``. That it has the same functions is not enough.
+- The interface can speak of each type of the template, as in ``template <K : Comparable<K>, V>``.
+- It is one interface for each type. An interface that has the functions of several others can be that one.
+- **It costs nothing when the program runs.** The functions are called directly, since each type has code of its own.
+- A template does not have to ask for anything. Then the message for a type that does not fit is about a line inside of the template.
+- In a public template, the interface has to be public too.
+
+``Comparable<T>`` is in ``system``. Its function ``compareTo`` gives less than 0 if an object comes before the other one, more than 0 if it comes
+after it, and 0 if they are equal:
+
+.. literalinclude:: ../../tests/docs/template_interfaces.lev
+   :start-after: // [class]
+   :end-before: // [class end]
+
+**All integers, char and String have it already**, as in ``name.compareTo (other)``. Texts are in the order of their bytes, which is
+also the order of their characters in Unicode: ``Z`` comes before ``a``, and ``z`` before ``é``. ``float32`` and ``float64`` do not have
+it, since NaN is neither less nor greater than any other number.
+
 What is checked
 ---------------
 

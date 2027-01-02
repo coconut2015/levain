@@ -13,6 +13,7 @@ The compiler has them too: `levain guide calculator.lev` shows one.
 | [number_text.lev](number_text.lev) | A number to a text, which the library does not have yet |
 | [states.lev](states.lev) | An `enum` with a `switch`, rules for what can follow, and a promise for the way of an exception |
 | [shapes.lev](shapes.lev) | An interface, an array with different objects, a template with a lambda |
+| [sorted_table.lev](sorted_table.lev) | A template that asks for an interface, `template <K : Comparable<K>, V>`, and a class with an order of its own |
 | [graph.lev](graph.lev) | Objects that lead to each other in a circle, with `Context` and `Link` |
 | [workers.lev](workers.lev) | Several tasks that take their work from a queue |
 | [cache.lev](cache.lev) | An object that tasks share, with the work outside of the `synchronized` block |

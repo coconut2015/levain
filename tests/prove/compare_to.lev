@@ -1,0 +1,40 @@
+// Of numbers, the prover knows what 'compareTo' says. Of other classes, it only knows their contract.
+import system:Comparable
+
+@implements (Comparable<Account>)
+class Account
+{
+    const int64 number
+
+    @overrides
+    const int64 compareTo (const Account other) const
+    {
+        return this.number.compareTo (other.number)
+    }
+}
+
+class Main
+{
+    static const int64 getLarger (const int64 a, const int64 b)
+        ensures result >= a and result >= b
+    {
+        return a.compareTo (b) > 0 ? a : b
+    }
+
+    static const bool isLess (const Account a, const Account b)
+        ensures result == (a.number < b.number)
+    {
+        return a.compareTo (b) < 0
+    }
+
+    static const bool isFirst (const String a, const String b)
+        ensures result == (a.byteLength < b.byteLength)
+    {
+        return a.compareTo (b) < 0
+    }
+
+    static const int32 main (const String[] arguments)
+    {
+        return 0
+    }
+}

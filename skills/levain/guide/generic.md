@@ -93,6 +93,10 @@ class Main
 - Callers of a function that can be replaced only know what is written at it. Without
   `never throws` it can throw anything, and its calls are statements. So write that and its `ensures`.
 - `template <T>` is on a line of its own. The types come from the arguments, or are written as in `Box<int64> (1)`.
+- **A template can ask for an interface**: `template <K : Comparable<K>, V>`. Then only types that have it can be used, with `:` or `@implements`.
+  It is one interface for each type.
+- **`Comparable<T>`** of `system` has `const int64 compareTo (const T other) const`, which is less than 0 if this one comes first. All integers,
+  `char` and `String` have it already, so `name.compareTo (other) < 0` works everywhere. Texts are in the order of their bytes.
 - **An array of an interface or a base class has different objects**: `const Shape[] shapes = [Square (...), Strip (...)]`. `T` can be such
   a type too. Only what is after the `:` of a class counts for that, and not `@implements`.
 - A function that returns an element of a `const T[]` returns `copy (values[i])`, or its index.

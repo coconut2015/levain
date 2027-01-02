@@ -1,0 +1,78 @@
+// What a template asks for can have constants: of the template itself, of its class, of another class, and of an enum.
+enum Color
+{
+    RED
+    GREEN
+}
+
+template <const int64 SIZE, const Color COLOR>
+interface Sized
+{
+    const int64 getSize () const
+        ensures result == SIZE
+        never throws
+}
+
+class Limits
+{
+    static const int64 LARGE = 8
+}
+
+@implements (Sized<8, Color.RED>)
+class Crate
+{
+    const int64 number
+
+    @overrides
+    const int64 getSize () const
+    {
+        return 8
+    }
+}
+
+@implements (Sized<2, Color.GREEN>)
+class Pair
+{
+    const int64 number
+
+    @overrides
+    const int64 getSize () const
+    {
+        return 2
+    }
+}
+
+template <A : Sized<Limits.LARGE, Color.RED>, B : Sized<COUNT, Color.GREEN>>
+class Shelf
+{
+    static const int64 COUNT = 2
+
+    const A first
+    const B second
+
+    const int64 getSum () const
+        ensures result == 10
+        never throws
+    {
+        return this.first.getSize () + this.second.getSize ()
+    }
+
+    template <const int64 SIZE, T : Sized<SIZE, Color.GREEN>>
+    const int64 getFree (const int64[SIZE] values, const T item) const
+        never throws
+    {
+        return values.length - item.getSize ()
+    }
+}
+
+class Main
+{
+    static const int32 main (const String[] arguments)
+    {
+        const Shelf<Crate, Pair> shelf = Shelf<Crate, Pair> (first: Crate (1), second: Pair (2))
+        print (shelf.getSum ())
+        const int64[2] values = [5, 6]
+        print (shelf.getFree (values, Pair (3)))
+        return 0
+    }
+}

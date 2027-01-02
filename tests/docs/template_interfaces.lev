@@ -1,0 +1,51 @@
+import system:Comparable
+
+// [class]
+@implements (Comparable<Version>)
+class Version
+{
+    const int64 major
+    const int64 minor
+
+    @overrides
+    const int64 compareTo (const Version other) const
+    {
+        const int64 first = this.major.compareTo (other.major)
+        return first != 0 ? first : this.minor.compareTo (other.minor)
+    }
+}
+// [class end]
+
+class Lists
+{
+    // [template]
+    /// The index of the one that comes first.
+    template <T : Comparable<T>>
+    static const int64 findFirst (const T[] values)
+        requires values.length > 0
+        ensures result >= 0 and result < values.length
+    {
+        int64 best = 0
+        for (int64 i = 1; i < values.length; ++i)
+            invariant best >= 0 and best < values.length
+        {
+            if (values[i].compareTo (values[best]) < 0)
+            {
+                best = i
+            }
+        }
+        return best
+    }
+    // [template end]
+}
+
+class Main
+{
+    static const int32 main (const String[] arguments)
+    {
+        const Version[] versions = [Version (major: 1, minor: 10), Version (major: 1, minor: 9)]
+        print (Lists.findFirst (versions))
+        print (Lists.findFirst (["pear", "apple", "plum"]))
+        return 0
+    }
+}

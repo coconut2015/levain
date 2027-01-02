@@ -1,0 +1,96 @@
+// A template that asks for an interface with a ':'.
+import system:Comparable
+
+template <T>
+interface Ranked : Comparable<T>
+{
+    const int64 getRank () const
+        never throws
+}
+
+class Player : Ranked<Player>
+{
+    const int64 rank
+
+    @overrides
+    const int64 getRank () const
+    {
+        return this.rank
+    }
+
+    @overrides
+    const int64 compareTo (const Player other) const
+    {
+        return this.getRank ().compareTo (other.getRank ())
+    }
+}
+
+interface Named
+{
+    const String getName () const
+        never throws
+}
+
+class City : Named
+{
+    const String name
+
+    @overrides
+    const String getName () const
+    {
+        return this.name
+    }
+}
+
+template <T : Named>
+class Label
+{
+    const T item
+
+    const String getText () const
+    {
+        return this.item.getName ()
+    }
+}
+
+/// The interface speaks of a type that comes later, and the last one ends with '>>'.
+template <A : Comparable<B>, B, C : Comparable<C>>
+class Triple
+{
+    const A first
+    const B second
+    const C third
+
+    const bool isSorted () const
+    {
+        return this.first.compareTo (this.second) <= 0
+    }
+
+    template <D : Comparable<C>>
+    const bool isBelow (const D other) const
+    {
+        return other.compareTo (this.third) > 0
+    }
+}
+
+class Main
+{
+    template <T : Ranked<T>>
+    static const int64 getBest (const T first, const T second)
+    {
+        return first.compareTo (second) > 0 ? first.getRank () : second.getRank ()
+    }
+
+    static const int32 main (const String[] arguments)
+    {
+        print (Main.getBest (first: Player (3), second: Player (4)))
+        const Triple<Player, Player, int8> triple = Triple<Player, Player, int8> (first: Player (1), second: Player (2), third: 5)
+        const int8 six = 6
+        print (triple.isSorted (), triple.isBelow (six))
+        const Label<City> label = Label<City> (City ("Bern"))
+        print (label.getText ())
+        const Label<Named> any = Label<Named> (City ("Rome"))
+        print (any.getText ())
+        return 0
+    }
+}

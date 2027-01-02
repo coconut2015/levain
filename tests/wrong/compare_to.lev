@@ -1,0 +1,27 @@
+// Integers, 'char' and 'String' have 'compareTo' without naming an interface.
+class Main
+{
+    static void compare (const int64 a, const String b, const bool c, const float64 d)
+    {
+        const int64 first = a.compareTo ()
+        print (first)
+        const int64 second = a.compareTo (b)
+        print (second)
+        const int64 third = b.compareTo (a)
+        print (third)
+        const int64 fourth = a.compareTo (that: a)
+        print (fourth)
+        const int64 fifth = a.compareTo (&a)
+        print (fifth)
+        const int64 sixth = c.compareTo (c)
+        print (sixth)
+        const int64 seventh = d.compareTo (d)
+        print (seventh)
+        a.compareTo (a)
+    }
+
+    static const int32 main (const String[] arguments)
+    {
+        return 0
+    }
+}

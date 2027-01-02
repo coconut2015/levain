@@ -1,0 +1,7 @@
+template_interfaces_places.lev:9:15: error: 'Plain' is no interface, and only one can stand after the ':' here [wrong-interface]
+template_interfaces_places.lev:15:15: error: 'int64' is no interface, and only one can stand after the ':' here [wrong-interface]
+template_interfaces_places.lev:21:18: error: 'K' is no interface, and only one can stand after the ':' here [wrong-interface]
+template_interfaces_places.lev:28:15: error: there is no type named 'Missing' [unknown-name]
+template_interfaces_places.lev:34:15: error: 'Comparable' is a template, so write its type, as in 'Comparable<int64>' [wrong-template]
+template_interfaces_places.lev:40:26: error: there is no type named 'Missing' [unknown-name]
+template_interfaces_places.lev:48:19: error: 'Plain' is no interface, and only one can stand after the ':' here [wrong-interface]

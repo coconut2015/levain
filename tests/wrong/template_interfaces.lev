@@ -1,0 +1,94 @@
+// A template can ask for an interface, and the message for a type without it is where the template is used.
+import system:Comparable
+
+enum Color
+{
+    RED
+    GREEN
+}
+
+class Plain
+{
+    const int64 number
+}
+
+/// Has the order of something else.
+@implements (Comparable<Plain>)
+class Mixed
+{
+    const int64 number
+
+    @overrides
+    const int64 compareTo (const Plain other) const
+    {
+        return this.number.compareTo (other.number)
+    }
+}
+
+template <K : Comparable<K>, V>
+class Entry
+{
+    const K key
+    const V value
+
+    const bool isBefore (const Entry<K, V> other) const
+    {
+        return this.key.compareTo (other.key) < 0
+    }
+}
+
+/// Passes its type on, and does not ask for anything itself.
+template <T>
+class Holder
+{
+    const Entry<T, bool> entry
+}
+
+class Main
+{
+    template <T : Comparable<T>>
+    static const bool isSorted (const T[] values)
+    {
+        for (int64 i = 1; i < values.length; ++i)
+            invariant i >= 1
+        {
+            if (values[i].compareTo (values[i - 1]) < 0)
+            {
+                return false
+            }
+        }
+        return true
+    }
+
+    static void useMixed ()
+    {
+        const Entry<Mixed, int64> mixed = Entry<Mixed, int64> (key: Mixed (1), value: 2)
+        print (mixed.value)
+    }
+
+    static void useFloat ()
+    {
+        const Entry<float64, int64> number = Entry<float64, int64> (key: 1.0, value: 2)
+        print (number.value)
+    }
+
+    static void useHolder ()
+    {
+        const Holder<bool> holder = Holder<bool> (entry: Entry<bool, bool> (key: true, value: false))
+        print (holder.entry.value)
+    }
+
+    static void useFunctions (const float32[] numbers, const Plain[] plain, const Color[] colors, const String[][] texts)
+    {
+        print (Main.isSorted (numbers))
+        print (Main.isSorted (plain))
+        print (Main.isSorted (colors))
+        print (Main.isSorted (texts))
+        print (Main.isSorted ([1, 2]))
+    }
+
+    static const int32 main (const String[] arguments)
+    {
+        return 0
+    }
+}

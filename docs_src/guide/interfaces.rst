@@ -24,6 +24,7 @@ A class says with ``@implements`` that it has an interface:
 - The class can promise more, but its functions cannot require anything themselves.
 - If a function is missing or different, the error is at the class. The parameters have the same names and types.
 - ``@implements (Sized, Comparable<T>)`` is for several interfaces. An interface can be a template too.
+- **A template can ask for a type that has an interface**, as in ``template <T : Sized>``. See :ref:`asks-for-interface`.
 - If two interfaces of a class have the same function, the contracts of both hold. It is an error if one of them requires
   something, since the other does not say so.
 - After a ``:``, an interface can name others, whose functions it has too.

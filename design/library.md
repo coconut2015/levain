@@ -222,7 +222,7 @@ when programs need it.
 |---|---|
 | `StringBuilder` | A text of many parts, in one array that grows |
 | `text.split (separator)`, `trim ()`, `startsWith`, `endsWith`, `indexOf`, `contains`, `replace`, `substring (from, to)` | By bytes, which is right for UTF-8 if the text that is looked for is whole |
-| `String.compareBytes (a, b)` | The order of the bytes, for sorting and `TreeMap`. Its name says what it compares |
+| `a.compareTo (b)` | The order of the bytes, for sorting and `TreeMap`. Done, since `String` is `Comparable` |
 | `text.toUpperAscii ()`, `toLowerAscii ()` | Only `a` to `z`. Other letters depend on the language, and stay as they are |
 | `int64.parse (text)`, `float64.parse (text)` | Throws `NumberFormatException`. Done for all integer types |
 | `int64.tryParse (text)` | `null` if it is no number. Done for all integer types |
@@ -613,7 +613,7 @@ stops the program at that place, and not somewhere else later. What may change i
 | The limits of `@unsafe` that have no name yet: several tasks can call it at once, the same arguments give the same result, it does nothing outside of the program | without the first one, no task can read a file. The last one keeps writing out of a `transaction` | open in [unsafe.md](unsafe.md) |
 | `changes only` | the interfaces for reading and writing | done |
 | Constructors | `HashMap<String, int64> ()` | built |
-| A template that asks for an interface | keys of a `HashMap` and a `TreeMap` | not designed |
+| A template that asks for an interface | keys of a `HashMap` and a `TreeMap` | done ([syntax.md](syntax.md), section 9) |
 | A result that is a part of `this`, or `null` | `find` | not designed |
 | `Releasable` in arrays and as `T?` | a list of connections | not designed |
 | A `T[]` in an array that changes in place, also in a field of an element | tables, and an array as the value in a map | built ([syntax.md](syntax.md)) |
@@ -636,7 +636,7 @@ A class that contains itself is not needed for the library, since trees can be i
 
 Each step is one pull request or a few. Steps 1 to 6 of [threads.md](threads.md) come before all of them, and so do steps 1 to 3 of [agents.md](agents.md). Its step 7, tasks that cost no thread, comes together with the network.
 
-1. **What the language needs**: arrays in arrays that change in place (done), constructors (done), `changes only` (done), then templates that ask for an interface, functions of number types in Levain (done), a part or `null` as a result, and `Releasable` in arrays. Each that is not designed gets a design of its own first.
+1. **What the language needs**: arrays in arrays that change in place (done), constructors (done), `changes only` (done), templates that ask for an interface (done), functions of number types in Levain (done), then a part or `null` as a result, and `Releasable` in arrays. Each that is not designed gets a design of its own first.
 2. **Texts, `TreeMap`, `TreeSet`, `PriorityQueue` and `ArrayDeque`.** They need no C. `int128` comes here too.
 3. **`@unsafe` and `@native`**, with the limits that are open and the separate memory. `Math`, the clock and `SecureRandom` are the first users, and then `HashMap` and `HashSet`, which need a random start.
 4. **Files**, input and output, `Console`, `Program`, `Process`, time and random numbers.

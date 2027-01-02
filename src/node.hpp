@@ -142,7 +142,8 @@ namespace levain
         /**
          * The type of the variable of a 'for', 'forall' or 'exists'. Also the base class of a
          * class, and for the whole object of a constructor (isWhole) the name of the part of it
-         * that the base class has made.
+         * that the base class has made. For a type that a template takes, it is the interface that
+         * the type needs.
          */
         Node* declaredType = nullptr;
 

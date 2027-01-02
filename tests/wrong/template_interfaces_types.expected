@@ -1,0 +1,1 @@
+template_interfaces_types.lev:17:11: error: 'Box' needs a 'T' that is 'system:Comparable<Plain>', and Plain is not [missing-interface]

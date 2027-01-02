@@ -13,6 +13,7 @@ are in [types](types.md).
 | `Transaction` | `isSuccessful ()`, `getException ()`, `getError ()`. The statement makes it, so it needs no import. |
 | `Iterable<T>`, `Iterator<T>` | `getReadIterator () const`, and `hasNext () const`, `next ()` |
 | `MutableIterable<T>`, `MutableIterator<T>` | The same for loops with `&` |
+| `Comparable<T>` | `compareTo (other) const`, for a class with an order. Integers, `char` and `String` have it without an import. |
 | `Duration` | `nanoseconds (n)`, `microseconds (n)`, `milliseconds (n)`, `seconds (n)`, `minutes (n)`, `hours (n)`, `getMilliseconds ()` and the like |
 | `Task<T>` | `get ()`, `stop ()`, `Task.isStopped ()` |
 | `TimeoutException` | From `tasks within` |

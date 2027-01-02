@@ -1,0 +1,6 @@
+template <const int64 SIZE>
+public interface Sized
+{
+    const int64 getSize () const
+        never throws
+}

@@ -1,0 +1,131 @@
+import system:Comparable
+
+/// A table that is always sorted by its keys, for any type of key that has an order. Finding is a binary search.
+template <K : Comparable<K>, V>
+class SortedTable
+{
+    K[] keys
+    V[] values
+
+    invariant this.keys.length == this.values.length
+
+    SortedTable ()
+    {
+        this.keys = []
+        this.values = []
+    }
+
+    const int64 size () const
+        ensures result == this.keys.length
+        never throws
+    {
+        return this.keys.length
+    }
+
+    /// The first place whose key is not less than this one. That can be the end.
+    const int64 findPlace (const K key) const
+        ensures result >= 0 and result <= this.keys.length
+        never throws
+    {
+        int64 from = 0
+        int64 to = this.keys.length
+        while (from < to)
+            invariant from >= 0 and from <= to and to <= this.keys.length
+        {
+            const int64 middle = from + (to - from) / 2
+            if (this.keys[middle].compareTo (key) < 0)
+            {
+                from = middle + 1
+            }
+            else
+            {
+                to = middle
+            }
+        }
+        return from
+    }
+
+    const bool containsKey (const K key) const
+        never throws
+    {
+        const int64 place = this.findPlace (key)
+        return place < this.keys.length ? this.keys[place].compareTo (key) == 0 : false
+    }
+
+    /// The value of a key, or another one if the key is not there.
+    V getOrDefault (const K key, const V other) const
+        never throws
+    {
+        const int64 place = this.findPlace (key)
+        if (place < this.keys.length)
+        {
+            if (this.keys[place].compareTo (key) == 0)
+            {
+                return copy (this.values[place])
+            }
+        }
+        return copy (other)
+    }
+
+    void put (const K key, const V value)
+        never throws
+    {
+        const int64 place = this.findPlace (key)
+        if (place < this.keys.length)
+        {
+            if (this.keys[place].compareTo (key) == 0)
+            {
+                this.values[place] = copy (value)
+                return
+            }
+        }
+        this.keys.insert (index: place, value: copy (key))
+        this.values.insert (index: place, value: copy (value))
+    }
+}
+
+/// A class has an order if it says so.
+@implements (Comparable<Version>)
+class Version
+{
+    const int64 major
+    const int64 minor
+
+    @overrides
+    const int64 compareTo (const Version other) const
+    {
+        const int64 first = this.major.compareTo (other.major)
+        return first != 0 ? first : this.minor.compareTo (other.minor)
+    }
+}
+
+class SortedTableTest
+{
+    @test
+    static void countsWords ()
+    {
+        SortedTable<String, int64> counts = SortedTable<String, int64> ()
+        for (const String word in ["to", "be", "or", "not", "to", "be"])
+        {
+            const int64 before = counts.getOrDefault (key: word, other: 0)
+            counts.put (key: word, value: int64.saturatingAdd (before, 1))
+        }
+        check (counts.size () == 4)
+        check (counts.keys[0] == "be")
+        check (counts.keys[3] == "to")
+        check (counts.getOrDefault (key: "to", other: 0) == 2)
+        check (not counts.containsKey ("that"))
+    }
+
+    @test
+    static void sortsVersions ()
+    {
+        SortedTable<Version, String> names = SortedTable<Version, String> ()
+        names.put (key: Version (major: 1, minor: 10), value: "third")
+        names.put (key: Version (major: 1, minor: 9), value: "second")
+        names.put (key: Version (major: 0, minor: 99), value: "first")
+        check (names.values[0] == "first")
+        check (names.values[1] == "second")
+        check (names.values[2] == "third")
+    }
+}

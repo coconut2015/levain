@@ -1,0 +1,6 @@
+src/Block.lev:7:53: error: 'asking:Limits.SMALL' is not public, so others cannot know what this asks for [not-public]
+src/Block.lev:7:89: error: 'asking:Block.OWN' is not public, so others cannot know what this asks for [not-public]
+src/Block.lev:13:60: error: 'asking:Block.OWN' is not public, so others cannot know what this asks for [not-public]
+src/Table.lev:6:15: error: 'asking:Hidden' is not public, so others cannot know what this asks for [not-public]
+src/Table.lev:12:19: error: 'asking:Hidden' is not public, so others cannot know what this asks for [not-public]
+src/Table.lev:19:30: error: 'asking:Secret' is not public, so others cannot know what this asks for [not-public]

@@ -1,0 +1,8 @@
+template_interfaces_broken.lev:9:15: error: 'int64' is no interface, and only one can stand after the ':' here [wrong-interface]
+template_interfaces_broken.lev:15:15: error: 'Plain' is no interface, and only one can stand after the ':' here [wrong-interface]
+template_interfaces_broken.lev:21:15: error: there is no type named 'Missing' [unknown-name]
+template_interfaces_broken.lev:27:18: error: 'K' is no interface, and only one can stand after the ':' here [wrong-interface]
+template_interfaces_broken.lev:34:15: error: 'Comparable' is a template, so write its type, as in 'Comparable<int64>' [wrong-template]
+template_interfaces_broken.lev:52:19: error: 'Plain' is no interface, and only one can stand after the ':' here [wrong-interface]
+template_interfaces_broken.lev:58:19: error: 'int64' is no interface, and only one can stand after the ':' here [wrong-interface]
+template_interfaces_broken.lev:47:11: error: 'Fifth<int64>' does not work: 'Comparable' is a template, so write its type, as in 'Comparable<int64>' (template_interfaces_broken.lev:34:15) [wrong-template]

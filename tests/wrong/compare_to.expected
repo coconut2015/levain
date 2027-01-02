@@ -1,0 +1,8 @@
+compare_to.lev:6:31: error: 'int64.compareTo' takes 1 argument, not 0 [wrong-arguments]
+compare_to.lev:8:43: error: expected int64, but this is String [wrong-type]
+compare_to.lev:10:42: error: expected String, but this is int64 [wrong-type]
+compare_to.lev:12:43: error: expected the argument 'other' here [wrong-arguments]
+compare_to.lev:14:43: error: 'system:Comparisons.compareNumbers<int64>' does not change this, so leave out '&' [unneeded-ampersand]
+compare_to.lev:16:31: error: 'bool' has no function named 'compareTo' [unknown-name]
+compare_to.lev:18:33: error: 'float64' has no function named 'compareTo' [unknown-name]
+compare_to.lev:20:11: error: the result of this call, of type int64, is not used [unused-result]

@@ -1,0 +1,12 @@
+/// Has an order, as the keys of a sorted map need it: 'template <K : Comparable<K>>'. Integers, 'char' and 'String' have it
+/// without naming it.
+///
+/// The order has to fit together: if a is less than b, then b is greater than a, and if b is also less than c, then a is less
+/// than c. Nobody checks that.
+template <T>
+public interface Comparable
+{
+    /// Less than 0 if this comes before the other one, more than 0 if it comes after it, and 0 if it is equal.
+    const int64 compareTo (const T other) const
+        never throws
+}

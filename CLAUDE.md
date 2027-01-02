@@ -12,7 +12,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/constructors.cpp` | Makes a static function of each constructor, right after the parser |
 | `src/module.cpp` | Module files, and the source files of a module |
 | `src/git.cpp` | Gets modules from Git, and checks their hash |
-| `library/system/` | The module `system`, written in Levain: `Iterator`, and `sort` and the like, and `Integers` for `int64.parse`. `src/system.cpp` has the sources. A new file goes into `CMakeLists.txt` too. |
+| `library/system/` | The module `system`, written in Levain: `Iterator`, and `sort` and the like, `Integers` for `int64.parse`, and `Comparisons` for `compareTo` of numbers and texts. `src/system.cpp` has the sources. A new file goes into `CMakeLists.txt` too. |
 | `src/style.cpp` | The spaces, after the parser |
 | `src/type_checker.cpp` | Names, types, `const`, one owner for arrays that change, and the escape check |
 | `src/public_checker.cpp` | What other modules can use, and what a public contract can speak of |
@@ -71,6 +71,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   these facts, or nobody may rely on it, as on what is behind a lock.
 - **A template is only checked with its types.** `Program::templates` has the ones without, whose nodes mean nothing
   yet. Each instance has nodes of its own, and is in `classes` or `functions` like all others.
+- **What a template asks for is checked when all interfaces are known** (`requireLimits`): of a class, before its members, and of a function, before its signature. The interface is the `declaredType` of the type
+  in the `template` line. Numbers, `char` and `String` have `Comparable` without a class (`isComparable`), and their `compareTo` is a call of `system:Comparisons` (`inferComparison`).
 - **A lambda is a function of its own** (`Symbol::enclosing`), and what it uses are parameters that cannot change
   (`Symbol::isCaptured`). A function that takes lambdas is an instance for each of them, so nothing after the type
   checker knows lambdas.
@@ -234,7 +236,7 @@ single objects with counted references, and `?:`, bit operations, `enum`, `switc
 Singletons are done too, and so are `float16` and
 `bfloat16`. So are modules with `import`, `public` and dependencies with `path`, tests with `@test`, `check` and
 `levain test`, also with coverage, debug builds that compile only what changed, the database with `levain
-query`, kept proofs, dependencies from Git, inheritance, templates with types and constants, `T[SIZE]`, lambdas,
+query`, kept proofs, dependencies from Git, inheritance, templates with types, constants and interfaces that they ask for, `T[SIZE]`, lambdas,
 what arrays can do with them, interfaces with `@implements` or after the `:` of a class, loops through
 iterators, `char` with `text.chars ()`, `Releasable`, and `transaction`. Of tasks, `tasks`, `start`, `get ()` and `stop ()` are done, and
 so are the locks, queues, `Atomic` and tests with chosen orders. Cheap tasks wait for files and the network (`design/threads.md`). The first three steps of `design/agents.md` are done: the guide, its examples, and messages with names and as JSON. `@immutable` is done too. Next is step 9 of
