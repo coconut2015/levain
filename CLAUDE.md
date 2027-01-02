@@ -175,6 +175,9 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - **A `wait` is an `if` for each `case`** (`checkWait`), behind a call that waits and says which one it is (`memoryWaitFirst`), so nothing after the type checker knows it. `lv::Mailbox::waitForFirst` stands in the line of
   each queue at once, and wakes the next one there if it was woken for a message that it does not take.
 - **`@shared` only limits a class** (`requireShared`, and `getUnshared` in `src/program.cpp` for the reason). Nothing else relies on it yet. A new type with a lock of its own has to be known there.
+- **A `copy` of an `@immutable` object shares its arrays if they are in the same context** (`requireImmutable`, `getChanging` in `src/program.cpp`, `lv::share`, and `lv::countObject` for one in a box). That is right since nothing in it
+  can change, and since a class below it has to be `@immutable` too. Everywhere else, a `copy` of an array has elements of its own. For `CountFinder`, such a copy counts as one of a text does (`holdsTexts`). A new type that can
+  change although it is `const` has to be known in `getChanging`.
 - **A `Link<T>` is a counted pointer of one context** (`TypeKind::Link`), and behaves as a text nearly everywhere. But its counter is always in its context, so a `copy` of one only counts, and checks
   that it is for the same context (`copiesLinks` in the prover, `copyTo` in the runtime). Outside of the block of its context, only a variable
   for nothing but links has one (`canHaveLinks`, `describeInside`), if it is declared after the context. `Symbol::comesFrom` says of which contexts, and until its block ends, nobody replaces or hands these over (`requireNoLinks` in
@@ -223,7 +226,7 @@ Singletons are done too, and so are `float16` and
 query`, kept proofs, dependencies from Git, inheritance, templates with types and constants, `T[SIZE]`, lambdas,
 what arrays can do with them, interfaces with `@implements` or after the `:` of a class, loops through
 iterators, `char` with `text.chars ()`, `Releasable`, and `transaction`. Of tasks, `tasks`, `start`, `get ()` and `stop ()` are done, and
-so are the locks, queues, `Atomic` and tests with chosen orders. Cheap tasks wait for files and the network (`design/threads.md`). The first three steps of `design/agents.md` are done: the guide, its examples, and messages with names and as JSON. Next are `@immutable` and step 9 of
+so are the locks, queues, `Atomic` and tests with chosen orders. Cheap tasks wait for files and the network (`design/threads.md`). The first three steps of `design/agents.md` are done: the guide, its examples, and messages with names and as JSON. `@immutable` is done too. Next is step 9 of
 `design/syntax.md`: libraries.
 
 After them:

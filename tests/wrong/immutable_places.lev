@@ -1,0 +1,12 @@
+@immutable (true)
+class Arguments
+{
+}
+
+class Main
+{
+    @immutable
+    static void main ()
+    {
+    }
+}

@@ -190,6 +190,12 @@ namespace levain
     /** Whether a class or an interface says '@shared'. */
     bool isMarkedShared (const Symbol* symbol);
 
+    /** Whether a class or an interface says '@immutable', so that a copy can share its arrays. */
+    bool isImmutable (const Symbol* symbol);
+
+    /** What can change in a field of an '@immutable' class, though it is 'const', or nothing. */
+    std::string getChanging (const Symbol* field);
+
     /**
      * Why several tasks cannot use an object of a class at once, or nothing if they can. What is in
      * a 'const' field can never change, so only the fields of the class itself have to be 'const'.

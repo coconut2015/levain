@@ -351,6 +351,32 @@ too early. With counters this is a property of two C++ classes. The measurements
 Without borrowing and handing over, reading took 0.17 s and swapping up to 0.9 s. Most of what is left is the time to
 free memory, which did not happen before.
 
+### Classes whose objects never change
+
+**Decided:** `@immutable` in front of a class or an interface, as `String` is one. Everything in such an object is `const`, and the
+compiler checks it. So a `copy` in the same context only counts one more for the arrays in it, and for the object
+if it has `virtual` functions.
+
+```
+@immutable
+class Article
+{
+    const String title
+    const String[] words
+}
+```
+
+- **Everything has to be `const`**, also what a field has inside. A `SharedContext` or a `Link` in a field is not possible, unlike with `@shared`.
+- **`copy` is still written.** It says that the value goes somewhere else, and in another context it is a real copy. So
+  the counters need no lock, unlike those of `shared_ptr` in C++ and `Arc` in Rust.
+- **Small objects stay where they are**, without a header of their own. Only their arrays are shared. An object of 48 bytes is copied
+  faster than it is found through a pointer, and an array of them stays in one piece.
+- **Whoever inherits from it or implements it has to be it too.**
+- The compiler could find such classes itself. But then a new field without `const` would make each `copy` slow somewhere else, and nobody would
+  see why. With the annotation, that is an error in the class.
+
+Copying an object with an array of 1000 numbers 3 million times took 0.3 s, and takes less than 0.01 s with `@immutable`.
+
 ### What an array can do
 
 **Decided:** a `T[]` can do what `std::vector` and `Vec` of Rust can, so that nobody has to write it again. The names
@@ -1763,8 +1789,8 @@ public class Calculator
 `visited`. The others belong to a type, such as `String.concat`, `values.append`, `values.reserve` and
 `int64.wrappingAdd`. `memory_used ()` becomes `Memory.used ()`.
 
-Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@singleton`, `@shared`, `@noAlloc`,
-`@unsafe ("reason")`, `@native`. `@unproven`, which exists now, goes away with it.
+Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@singleton`, `@shared`, `@immutable`,
+`@noAlloc`, `@unsafe ("reason")`, `@native`. `@unproven`, which exists now, goes away with it.
 
 ### The module `system`
 

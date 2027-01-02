@@ -1,0 +1,115 @@
+/// A copy of an '@immutable' object in the same context only counts.
+
+@immutable
+class Document
+{
+    const String title
+    const int64[] numbers
+    const String[] words
+    const int64[]? more
+
+    const int64 getSum () const
+    {
+        int64 sum = 0
+        for (const int64 number in this.numbers)
+        {
+            sum += number
+        }
+        return sum
+    }
+}
+
+@immutable
+class Shape
+{
+    const int64[] sides
+
+    virtual const int64 getLength () const
+        never throws
+    {
+        return this.sides.length
+    }
+}
+
+@immutable
+class Named : Shape
+{
+    const String name
+
+    override const int64 getLength () const
+        never throws
+    {
+        return this.sides.length + this.name.byteLength
+    }
+}
+
+@immutable
+class Picture
+{
+    const Shape shape
+    const Document document
+}
+
+class Shelf
+{
+    Document[] documents
+    Document first
+
+    void add (const Document document)
+    {
+        this.documents.append (copy (document))
+        this.first = copy (document)
+    }
+}
+
+class Main
+{
+    static Document make (const int64 count)
+    {
+        int64[] numbers = []
+        for (int64 i = 0; i < count; ++i)
+        {
+            numbers.append (i % 10)
+        }
+        return Document (title: String.concat ("number ", "one"), numbers: copy (numbers), words: ["a", String.concat ("b", "c")],
+                         more: [1, 2, 3])
+    }
+
+    static void main ()
+    {
+        Document document = copy (Main.make (1000))
+        Document other = copy (document)
+        Shelf shelf = Shelf (documents: [], first: copy (document))
+        for (int64 i = 0; i < 1000; ++i)
+        {
+            shelf.add (document)
+        }
+        document = copy (Main.make (3))
+        print (document.getSum (), other.getSum (), shelf.first.getSum (), shelf.documents.length)
+
+        // one that is changed has elements of its own
+        int64[] mine = copy (other.numbers)
+        mine[0] = 100
+        print (mine[0], other.numbers[0], shelf.documents[999].numbers[0])
+
+        // out of a block
+        @context
+        {
+            const Document inner = Main.make (20)
+            other = copy (inner)
+            shelf.documents.append (copy (inner))
+        }
+        print (other.getSum (), other.words[1], other.title, shelf.documents[1000].words[1])
+
+        Shape shape = Named (sides: [1, 2, 3], name: String.concat ("tri", "angle"))
+        const Shape same = copy (shape)
+        Shape[] shapes = [copy (shape), copy (same)]
+        shape = Shape (sides: [4])
+        shapes.append (copy (shape))
+        print (shape.getLength (), same.getLength (), shapes[1].getLength (), shapes[2].getLength ())
+        const Picture picture = Picture (shape: copy (same), document: copy (other))
+        Picture next = copy (picture)
+        next = Picture (shape: copy (shape), document: copy (document))
+        print (picture.shape.getLength (), picture.document.getSum (), next.shape.getLength ())
+    }
+}

@@ -1,0 +1,2 @@
+immutable_tasks.lev:54:57: error: 'Main.count' can count one more name for a part of 'document', which others can use at the same time; give the task a 'copy', or let it keep one [wrong-task]
+immutable_tasks.lev:61:44: error: this block can count one more name for a part of what it reads, and others can read it at the same time; use a 'copy' [missing-copy]

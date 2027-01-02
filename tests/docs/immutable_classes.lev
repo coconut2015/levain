@@ -1,0 +1,35 @@
+// [immutable]
+@immutable
+class Article
+{
+    const String title
+    const String[] words
+}
+// [immutable end]
+
+// [use]
+class Library
+{
+    Article[] articles
+    Article newest
+
+    void add (const Article article)
+    {
+        this.articles.append (copy (article))
+        this.newest = copy (article)
+    }
+}
+// [use end]
+
+class Main
+{
+    static void main ()
+    {
+        const Article first = Article (title: "Trees", words: ["roots", "leaves"])
+        const Article second = Article (title: "Rivers", words: ["water"])
+        Library library = Library (articles: [], newest: copy (first))
+        library.add (first)
+        library.add (second)
+        print (library.articles.length, library.articles[0].words[1], library.newest.title)
+    }
+}

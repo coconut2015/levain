@@ -87,6 +87,7 @@ text in the error output and no JSON.
 - **wrong-interface**: This is no interface, or the class does not have it.
 - **wrong-template**: The types or constants in the `<...>` are wrong, or nothing says which ones are meant.
 - **wrong-lambda**: A lambda is one expression for a parameter that is a function. It changes nothing and throws nothing.
+- **wrong-immutable**: An object of an `@immutable` class never changes, so each field and each function in it is `const`.
 - **wrong-shared**: Several tasks can use an object of a `@shared` class at once, so nothing in it can change.
 
 ## Tasks

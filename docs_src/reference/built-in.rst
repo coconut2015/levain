@@ -61,6 +61,8 @@ Annotations
      - A class with one object in the whole program, which ``getInstance`` gives to everybody
    * - ``@shared``
      - A class or an interface whose objects :doc:`several tasks </guide/tasks>` can use at once
+   * - ``@immutable``
+     - A class or an interface whose objects :ref:`never change <immutable-classes>`, so that a ``copy`` in the same context only counts
    * - ``@implements (Sized)``
      - A class that has the functions of an :doc:`interface </guide/interfaces>`
    * - ``@overrides``

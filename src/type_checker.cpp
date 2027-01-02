@@ -194,6 +194,7 @@ namespace levain
                     if (m_broken.count (symbol) == 0)
                     {
                         requireShared (symbol);
+                        requireImmutable (symbol);
                     }
                 }
                 if (m_program.diagnostics.empty ())
@@ -411,6 +412,65 @@ namespace levain
                 {
                     report (symbol->node, "wrong-shared",
                             "several tasks can use a '@shared' object at once, and " + reason);
+                }
+            }
+
+            /** Checks that nothing in an object of an '@immutable' class can change. */
+            void
+            requireImmutable (const Symbol* symbol)
+            {
+                if (!isImmutable (symbol))
+                {
+                    std::vector<const Symbol*> parents (symbol->interfaces.begin (),
+                                                        symbol->interfaces.end ());
+                    parents.push_back (symbol->base);
+                    for (const Symbol* parent : parents)
+                    {
+                        if (parent != nullptr && isImmutable (parent))
+                        {
+                            report (symbol->node, "wrong-immutable",
+                                    "'" + parent->name + "' is '@immutable', so '" + symbol->name +
+                                        "' has to be it too");
+                            return;
+                        }
+                    }
+                    return;
+                }
+                if (symbol->base != nullptr && !isImmutable (symbol->base))
+                {
+                    report (symbol->node, "wrong-immutable",
+                            "'" + symbol->base->name + "' is not '@immutable', so '" +
+                                symbol->name + "' cannot be it");
+                    return;
+                }
+                const std::size_t inherited =
+                    symbol->base == nullptr ? 0 : symbol->base->fields.size ();
+                for (std::size_t i = inherited; i < symbol->fields.size (); ++i)
+                {
+                    const Symbol* field = symbol->fields[i];
+                    const std::string reason = getChanging (field);
+                    if (!reason.empty ())
+                    {
+                        report (field->node, "wrong-immutable",
+                                "an '@immutable' object never changes, and " + reason);
+                    }
+                    else if (field->isMutable)
+                    {
+                        report (field->node, "wrong-immutable",
+                                "an '@immutable' object never changes, so '" + field->name +
+                                    "' has to be 'const'");
+                    }
+                }
+                for (const auto& [name, member] : symbol->members)
+                {
+                    if (member->kind == SymbolKind::Function && member->owner == symbol &&
+                        !member->parameters.empty () && member->parameters[0]->name == "this" &&
+                        member->parameters[0]->isMutable)
+                    {
+                        report (member->node, "wrong-immutable",
+                                "an '@immutable' object never changes, so write 'const' after "
+                                "the ')'");
+                    }
                 }
             }
 
@@ -2740,8 +2800,9 @@ namespace levain
                     bool isBlock = owner->kind == NodeKind::Block;
                     bool isLoop = owner->kind == NodeKind::For || owner->kind == NodeKind::Count ||
                                   owner->kind == NodeKind::While;
-                    if (node->firstChild != nullptr && (name == "singleton" || name == "noAlloc" ||
-                                                        name == "shared" || name == OVERRIDES_NAME))
+                    if (node->firstChild != nullptr &&
+                        (name == "singleton" || name == "noAlloc" || name == "shared" ||
+                         name == "immutable" || name == OVERRIDES_NAME))
                     {
                         fail (node, "wrong-annotation",
                               "'@" + std::string (name) + "' has no arguments");
@@ -2775,6 +2836,16 @@ namespace levain
                                   "objects several tasks can use at once");
                         }
                         // requireShared () checks it
+                    }
+                    else if (name == "immutable")
+                    {
+                        if (owner->kind != NodeKind::Class)
+                        {
+                            fail (node, "wrong-immutable",
+                                  "'@immutable' stands before a class or an interface, whose "
+                                  "objects never change");
+                        }
+                        // requireImmutable () checks it
                     }
                     else if (name == OVERRIDES_NAME)
                     {

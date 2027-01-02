@@ -741,7 +741,9 @@ namespace levain
                 {
                     std::string field = symbol->fields[i]->name;
                     parameters += (i == 0 ? "" : ", ") + typeOf (symbol->fields[i]) + " p_" + field;
-                    copies += ", lv::copy (context, f_" + field + ")";
+                    copies += (isImmutable (symbol) ? ", lv::share (context, f_"
+                                                    : ", lv::copy (context, f_") +
+                              field + ")";
                     std::string moved = "std::move (p_" + field + ")";
                     if (i < inherited)
                     {
@@ -779,6 +781,13 @@ namespace levain
                 {
                     line ("lv::Object* copyTo (lv::Context& context) const override");
                     open ();
+                    if (isImmutable (symbol))
+                    {
+                        line ("if (lv::Object* same = lv::countObject (context, *this))");
+                        open ();
+                        line ("return same;");
+                        close ();
+                    }
                     std::string copy =
                         "lv::New<" + name + ">{context, 0" + copies + "}.box.release ();";
                     if (getInvariants (symbol).empty ())
@@ -930,7 +939,9 @@ namespace levain
                     line (typeOf (field) + " f_" + field->name + ";");
                     std::string name = "f_" + field->name;
                     copies += (copies.empty () ? "" : ", ") +
-                              (field->isReference ? name : "lv::copy (context, " + name + ")");
+                              (field->isReference     ? name
+                               : isImmutable (symbol) ? "lv::share (context, " + name + ")"
+                                                      : "lv::copy (context, " + name + ")");
                 }
                 if (isSharedType (symbol->type))
                 {

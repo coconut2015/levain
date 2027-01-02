@@ -1,1 +1,1 @@
-interface_exception.lev:2:2: error: an interface has no annotations but '@shared' [wrong-syntax]
+interface_exception.lev:2:2: error: an interface has no annotations but '@shared' and '@immutable' [wrong-syntax]

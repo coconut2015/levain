@@ -2008,6 +2008,14 @@ namespace lv
             return *m_context;
         }
 
+        /** Whether a name in the context can have the same elements, if nobody changes them. */
+        bool
+        canShareIn (const Context& context) const
+        {
+            return m_data != nullptr && m_capacity != PART &&
+                   headerOf (m_data)->context == &context && !context.isShared ();
+        }
+
         /** Whether nothing else has these elements, and they are in the context. */
         bool
         isOnlyOneIn (const Context& context) const
@@ -2724,6 +2732,56 @@ namespace lv
     {
         const bool canCount = text.isIn (context) && !(text.isCounted () && context.isShared ());
         return canCount ? text : join (context, text, Str (), 0);
+    }
+
+    /** Whether memory with a header can get one more name in a context. */
+    inline bool
+    canCount (const Context& context, const void* data)
+    {
+        return headerOf (data)->context == &context && !context.isShared ();
+    }
+
+    /** A new name for an object of an '@immutable' class, or nothing if that needs a copy. */
+    template <class T>
+    Object*
+    countObject (Context& context, const T& object)
+    {
+        const Object& whole = object;
+        if (!canCount (context, &whole))
+        {
+            return nullptr;
+        }
+        ++headerOf (&whole)->count;
+        return const_cast<Object*> (&whole);
+    }
+
+    /** A field of an '@immutable' object for a copy of it. An array can be the same one. */
+    template <class T>
+    T
+    share (Context& context, const T& value)
+    {
+        return copy (context, value);
+    }
+
+    template <class T>
+    Slice<T>
+    share (Context& context, const Slice<T>& slice)
+    {
+        return slice.canShareIn (context) ? slice : copy (context, slice);
+    }
+
+    template <class T>
+    Capped<T>
+    share (Context& context, const Capped<T>& values)
+    {
+        return values.canShareIn (context) ? values : copy (context, values);
+    }
+
+    template <class T>
+    std::optional<T>
+    share (Context& context, const std::optional<T>& value)
+    {
+        return value.has_value () ? std::optional<T> (share (context, *value)) : std::nullopt;
     }
 
     template <class T>
