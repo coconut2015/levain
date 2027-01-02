@@ -1,0 +1,41 @@
+import system:NumberFormatException
+
+class Main
+{
+    // [parse]
+    /// The port from the command line, or the usual one.
+    static const int64 getPort (const String[] arguments)
+        throws only NumberFormatException
+    {
+        if (arguments.length == 0)
+        {
+            return 8080
+        }
+        const int64 port = int64.parse (arguments[0])
+        return port
+    }
+
+    static const int64 countNumbers (const String[] words)
+        never throws
+    {
+        int64 count = 0
+        for (const String word in words)
+            invariant count >= 0
+        {
+            if (int64.tryParse (word) != null)
+            {
+                count = int64.saturatingAdd (count, 1)
+            }
+        }
+        return count
+    }
+    // [parse end]
+
+    static const int32 main (const String[] arguments)
+    {
+        const int64 usual = Main.getPort ([])
+        const int64 other = Main.getPort (["9000"])
+        print (usual, other, Main.countNumbers (["3", "apples", "-4", "5 "]))
+        return 0
+    }
+}

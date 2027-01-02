@@ -1,0 +1,20 @@
+// 'parse' throws if the text is no number, and 'tryParse' gives null.
+class Main
+{
+    static const int8 readSmall (const String text)
+        never throws
+    {
+        const int8 number = int8.parse (text)
+        return number
+    }
+
+    static const int64 addOne (const String text)
+    {
+        return int64.parse (text) + 1
+    }
+
+    static const int32 main (const String[] arguments)
+    {
+        return 0
+    }
+}

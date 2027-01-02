@@ -83,6 +83,10 @@ namespace levain
         {
             names.push_back ("Characters");
         }
+        if (calls (tree.getRoot (), isSystemNumberFunction))
+        {
+            names.push_back ("Integers");
+        }
         // these use classes that the file does not have to name
         if (has (tree.getRoot (),
                  [] (const Node* node) { return node->kind == NodeKind::Transaction; }))
@@ -125,5 +129,11 @@ namespace levain
     isSystemTextFunction (std::string_view name)
     {
         return name == "chars" || name == "charLength";
+    }
+
+    bool
+    isSystemNumberFunction (std::string_view name)
+    {
+        return name == "parse" || name == "tryParse";
     }
 }

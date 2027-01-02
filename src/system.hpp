@@ -36,4 +36,8 @@ namespace levain
 
     /** Whether a function of a String is written in Levain, in system:Characters. */
     bool isSystemTextFunction (std::string_view name);
+
+    /** Whether a function of an integer type, such as int64, is written in Levain, in
+     * system:Integers. */
+    bool isSystemNumberFunction (std::string_view name);
 }

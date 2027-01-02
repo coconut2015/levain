@@ -12,7 +12,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/constructors.cpp` | Makes a static function of each constructor, right after the parser |
 | `src/module.cpp` | Module files, and the source files of a module |
 | `src/git.cpp` | Gets modules from Git, and checks their hash |
-| `library/system/` | The module `system`, written in Levain: `Iterator`, and `sort` and the like. `src/system.cpp` has the sources. A new file goes into `CMakeLists.txt` too. |
+| `library/system/` | The module `system`, written in Levain: `Iterator`, and `sort` and the like, and `Integers` for `int64.parse`. `src/system.cpp` has the sources. A new file goes into `CMakeLists.txt` too. |
 | `src/style.cpp` | The spaces, after the parser |
 | `src/type_checker.cpp` | Names, types, `const`, one owner for arrays that change, and the escape check |
 | `src/public_checker.cpp` | What other modules can use, and what a public contract can speak of |

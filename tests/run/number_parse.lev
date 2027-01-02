@@ -1,0 +1,202 @@
+import system:NumberFormatException
+
+/// A function with the same name, which has nothing to do with the others.
+class Lengths
+{
+    static const int64 parse (const String text)
+        never throws
+    {
+        return text.byteLength
+    }
+}
+
+class Main
+{
+    static void showInt8 (const String[] texts)
+        never throws
+    {
+        for (const String text in texts)
+        {
+            const int8? number = int8.tryParse (text)
+            if (number == null)
+            {
+                print ("int8", text, "is none")
+            }
+            else
+            {
+                print ("int8", number)
+            }
+        }
+    }
+
+    static void showInt16 (const String[] texts)
+        never throws
+    {
+        for (const String text in texts)
+        {
+            const int16? number = int16.tryParse (text)
+            if (number == null)
+            {
+                print ("int16", text, "is none")
+            }
+            else
+            {
+                print ("int16", number)
+            }
+        }
+    }
+
+    static void showInt32 (const String[] texts)
+        never throws
+    {
+        for (const String text in texts)
+        {
+            const int32? number = int32.tryParse (text)
+            if (number == null)
+            {
+                print ("int32", text, "is none")
+            }
+            else
+            {
+                print ("int32", number)
+            }
+        }
+    }
+
+    static void showInt64 (const String[] texts)
+        never throws
+    {
+        for (const String text in texts)
+        {
+            const int64? number = int64.tryParse (text)
+            if (number == null)
+            {
+                print ("int64", text, "is none")
+            }
+            else
+            {
+                print ("int64", number)
+            }
+        }
+    }
+
+    static void showUInt8 (const String[] texts)
+        never throws
+    {
+        for (const String text in texts)
+        {
+            const uint8? number = uint8.tryParse (text)
+            if (number == null)
+            {
+                print ("uint8", text, "is none")
+            }
+            else
+            {
+                print ("uint8", number)
+            }
+        }
+    }
+
+    static void showUInt16 (const String[] texts)
+        never throws
+    {
+        for (const String text in texts)
+        {
+            const uint16? number = uint16.tryParse (text)
+            if (number == null)
+            {
+                print ("uint16", text, "is none")
+            }
+            else
+            {
+                print ("uint16", number)
+            }
+        }
+    }
+
+    static void showUInt32 (const String[] texts)
+        never throws
+    {
+        for (const String text in texts)
+        {
+            const uint32? number = uint32.tryParse (text)
+            if (number == null)
+            {
+                print ("uint32", text, "is none")
+            }
+            else
+            {
+                print ("uint32", number)
+            }
+        }
+    }
+
+    static void showUInt64 (const String[] texts)
+        never throws
+    {
+        for (const String text in texts)
+        {
+            const uint64? number = uint64.tryParse (text)
+            if (number == null)
+            {
+                print ("uint64", text, "is none")
+            }
+            else
+            {
+                print ("uint64", number)
+            }
+        }
+    }
+
+    static const int64 add (const String first, const String second)
+        throws only NumberFormatException
+    {
+        const int64 a = int64.parse (first)
+        const int64 b = int64.parse (second)
+        return int64.saturatingAdd (a, b)
+    }
+
+    static void showSum (const String first, const String second)
+        never throws
+    {
+        try
+        {
+            const int64 sum = Main.add (first, second)
+            print (sum)
+        }
+        catch (const NumberFormatException exception)
+        {
+            print (exception.getName (), exception.getMessage ())
+        }
+    }
+
+    static const int32 main (const String[] arguments)
+    {
+        Main.showInt8 (["-128", "127", "-129", "128"])
+        Main.showInt16 (["-32768", "32767", "-32769", "32768"])
+        Main.showInt32 (["-2147483648", "2147483647", "-2147483649", "2147483648"])
+        Main.showInt64 (["-9223372036854775808", "9223372036854775807", "-9223372036854775809", "9223372036854775808"])
+        Main.showUInt8 (["0", "255", "-1", "256"])
+        Main.showUInt16 (["0", "65535", "-1", "65536"])
+        Main.showUInt32 (["0", "4294967295", "-1", "4294967296"])
+        Main.showUInt64 (["0", "18446744073709551615", "-1", "18446744073709551616"])
+        // what is a number, and what is none
+        Main.showInt64 (["0", "-0", "+5", "007", "-00012", "", "-", "+", "--1", "+-1", "1-", " 1", "1 ", "1.5", "1_000"])
+        Main.showInt64 (["12a", "0x10", "1/2", "1:2", "٥", "100000000000000000000000000000"])
+        Main.showUInt64 (["+5", "-0", "-", "", "x"])
+        Main.showSum (first: "40", second: "2")
+        Main.showSum (first: "40", second: "two")
+        try
+        {
+            const uint8 small = uint8.parse ("255")
+            const uint8 large = uint8.parse ("256")
+            print (small, large)
+        }
+        catch (const NumberFormatException exception)
+        {
+            print (exception.getMessage ())
+        }
+        print (Lengths.parse ("four"))
+        return 0
+    }
+}

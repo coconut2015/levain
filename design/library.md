@@ -224,13 +224,15 @@ when programs need it.
 | `text.split (separator)`, `trim ()`, `startsWith`, `endsWith`, `indexOf`, `contains`, `replace`, `substring (from, to)` | By bytes, which is right for UTF-8 if the text that is looked for is whole |
 | `String.compareBytes (a, b)` | The order of the bytes, for sorting and `TreeMap`. Its name says what it compares |
 | `text.toUpperAscii ()`, `toLowerAscii ()` | Only `a` to `z`. Other letters depend on the language, and stay as they are |
-| `int64.parse (text)`, `float64.parse (text)` | Throws `NumberFormatException` |
-| `int64.tryParse (text)` | `null` if it is no number |
+| `int64.parse (text)`, `float64.parse (text)` | Throws `NumberFormatException`. Done for all integer types |
+| `int64.tryParse (text)` | `null` if it is no number. Done for all integer types |
 | `Format.fixed (x, digits: 2)`, `Format.hex (n)`, `Format.padLeft (text, width: 8)` | One function for each form, for `float64` and `int64`. Other numbers are converted by the caller. No text with signs such as `%5.2f`, which a compiler would have to understand |
 
 - **A cut in the middle of a character is an error** in `substring`, so a `String` is always valid UTF-8.
 - **Bytes become a text only by a check**: `String.fromBytes (bytes)` throws `CharacterCodingException`. It is no `IOException` as in Java, since a text in memory has nothing to do with files.
 - `float64` is written with as few digits as give the same number again, and read exactly. Both are known algorithms, and give the same on every computer.
+- **A number has only digits, with a `-` or `+` in front of them or without.** Spaces, `_` and `0x` are refused, so nobody has to guess what a text means. An unsigned type has no `-`, also not for `-0`.
+- **The exception does not have the text in its message**, since it can come from a stranger and be long. Who throws it further can add that.
 - Upper case for all languages, sorting for people, and other encodings need large tables. They come later, in a module `unicode` around ICU.
 - Regular expressions come in the module `regex`, which is the first demonstration of Levain.
 
@@ -617,7 +619,7 @@ stops the program at that place, and not somewhere else later. What may change i
 | A `T[]` in an array that changes in place, also in a field of an element | tables, and an array as the value in a map | built ([syntax.md](syntax.md)) |
 | Results that are a part of an argument, and slices that change | a row or a block of a large array | not designed |
 | A program that is asked to end stops the tasks of `main` | servers | not designed, belongs into [threads.md](threads.md) |
-| Functions of number types that are written in Levain | `int64.parse` | not designed, small |
+| Functions of number types that are written in Levain | `int64.parse` | built for integers, as `system:Integers`. Those of `float64` come with step 2 |
 | `exists` as the name of a function. It is a word for contracts today | `Files.exists` | not designed, small |
 
 A class that contains itself is not needed for the library, since trees can be in arrays. Programs still want it.
@@ -634,7 +636,7 @@ A class that contains itself is not needed for the library, since trees can be i
 
 Each step is one pull request or a few. Steps 1 to 6 of [threads.md](threads.md) come before all of them, and so do steps 1 to 3 of [agents.md](agents.md). Its step 7, tasks that cost no thread, comes together with the network.
 
-1. **What the language needs**: arrays in arrays that change in place (done), constructors (done), `changes only` (done), then templates that ask for an interface, functions of number types in Levain, a part or `null` as a result, and `Releasable` in arrays. Each that is not designed gets a design of its own first.
+1. **What the language needs**: arrays in arrays that change in place (done), constructors (done), `changes only` (done), then templates that ask for an interface, functions of number types in Levain (done), a part or `null` as a result, and `Releasable` in arrays. Each that is not designed gets a design of its own first.
 2. **Texts, `TreeMap`, `TreeSet`, `PriorityQueue` and `ArrayDeque`.** They need no C. `int128` comes here too.
 3. **`@unsafe` and `@native`**, with the limits that are open and the separate memory. `Math`, the clock and `SecureRandom` are the first users, and then `HashMap` and `HashSet`, which need a random start.
 4. **Files**, input and output, `Console`, `Program`, `Process`, time and random numbers.

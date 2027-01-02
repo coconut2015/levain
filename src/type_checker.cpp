@@ -2552,9 +2552,10 @@ namespace levain
                         [&] (const Symbol* function) { return function->node->tree == tree; });
                     bool isCharacters =
                         tree->getName () == std::string (SYSTEM_MODULE) + ":Characters";
+                    bool isIntegers = tree->getName () == std::string (SYSTEM_MODULE) + ":Integers";
                     bool isArrays = tree->getName () == std::string (SYSTEM_MODULE) + ":Arrays";
                     if (tree->getModule () != SYSTEM_MODULE || (isArrays && isCalled) ||
-                        (isCharacters && m_usesCharacters) ||
+                        (isCharacters && m_usesCharacters) || (isIntegers && m_usesIntegers) ||
                         (m_usesTransaction &&
                          tree == getSystemClass (TRANSACTION_NAME)->node->tree) ||
                         ((m_usesLimit || m_usesDuration) &&
@@ -13351,6 +13352,10 @@ namespace levain
                     }
                     return type;
                 }
+                if (basic != nullptr && basic->is (TypeKind::Int) && isSystemNumberFunction (name))
+                {
+                    return inferNumberCall (node, basic, name);
+                }
                 bool isWrapping = name == "wrappingAdd" || name == "wrappingSub" ||
                                   name == "wrappingMul" || name == "saturatingAdd" ||
                                   name == "saturatingSub" || name == "saturatingMul";
@@ -13725,6 +13730,7 @@ namespace levain
 
             /** Calls a function of system:Arrays for an array, as in 'values.sort (less)'. */
             bool m_usesCharacters = false;
+            bool m_usesIntegers = false;
             bool m_usesLimit = false;       // in a 'tasks within ...'
             bool m_usesDuration = false;    // in a 'case within ...'
             bool m_usesTransaction = false; // also in a file that does not import the class
@@ -13742,6 +13748,23 @@ namespace levain
                 text->next = nullptr;
                 callee->next = text;
                 node->lastChild = text;
+                setCallee (node, function);
+                checkArguments (node, function->parameters, true);
+                return function->type;
+            }
+
+            /** Calls a function of the module 'system' for a type, as in int64.parse (text). */
+            const Type*
+            inferNumberCall (Node* node, const Type* type, const std::string& name)
+            {
+                // int8.tryParse is Integers.tryParseInt8, and uint8.parse is Integers.parseUInt8
+                std::string owner = type->name;
+                std::string suffix =
+                    owner[0] == 'u' ? "UI" + owner.substr (2) : "I" + owner.substr (1);
+                Symbol* function = m_fullNames.at (std::string (SYSTEM_MODULE) + ":Integers")
+                                       ->members.at (name + suffix);
+                requireCount (node, owner + "." + name, countChildren (node) - 1, 1);
+                m_usesIntegers = true;
                 setCallee (node, function);
                 checkArguments (node, function->parameters, true);
                 return function->type;

@@ -1,0 +1,8 @@
+number_parse.lev:6:44: error: 'system:Integers.parseInt64' does not change this, so leave out '&' [unneeded-ampersand]
+number_parse.lev:8:34: error: 'int8.tryParse' takes 1 argument, not 0 [wrong-arguments]
+number_parse.lev:10:45: error: expected String, but this is int64 [wrong-type]
+number_parse.lev:12:34: error: 'int8.tryParse' takes 1 argument, not 2 [wrong-arguments]
+number_parse.lev:14:36: error: expected int16?, but this is int8? [wrong-type]
+number_parse.lev:18:33: error: expected int8, but this is int8?; check that it is not null first [may-be-null]
+number_parse.lev:20:41: error: 'float64' has no function named 'parse' [unknown-name]
+number_parse.lev:22:14: error: the result of this call, of type int8?, is not used [unused-result]

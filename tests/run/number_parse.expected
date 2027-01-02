@@ -1,0 +1,63 @@
+int8 -128
+int8 127
+int8 -129 is none
+int8 128 is none
+int16 -32768
+int16 32767
+int16 -32769 is none
+int16 32768 is none
+int32 -2147483648
+int32 2147483647
+int32 -2147483649 is none
+int32 2147483648 is none
+int64 -9223372036854775808
+int64 9223372036854775807
+int64 -9223372036854775809 is none
+int64 9223372036854775808 is none
+uint8 0
+uint8 255
+uint8 -1 is none
+uint8 256 is none
+uint16 0
+uint16 65535
+uint16 -1 is none
+uint16 65536 is none
+uint32 0
+uint32 4294967295
+uint32 -1 is none
+uint32 4294967296 is none
+uint64 0
+uint64 18446744073709551615
+uint64 -1 is none
+uint64 18446744073709551616 is none
+int64 0
+int64 0
+int64 5
+int64 7
+int64 -12
+int64  is none
+int64 - is none
+int64 + is none
+int64 --1 is none
+int64 +-1 is none
+int64 1- is none
+int64  1 is none
+int64 1  is none
+int64 1.5 is none
+int64 1_000 is none
+int64 12a is none
+int64 0x10 is none
+int64 1/2 is none
+int64 1:2 is none
+int64 ٥ is none
+int64 100000000000000000000000000000 is none
+uint64 5
+uint64 -0 is none
+uint64 - is none
+uint64  is none
+uint64 x is none
+42
+system:NumberFormatException the text is no number that fits into int64
+the text is no number that fits into uint8
+4
+exit code 0

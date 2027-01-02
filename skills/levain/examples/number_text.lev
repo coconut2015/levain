@@ -1,10 +1,4 @@
-import system:Exception
-
-class NoNumberException : Exception
-{
-}
-
-/// Levain cannot make a text of a number yet, or read one. This is how to do it until the library has it.
+/// Levain cannot make a text of a number yet. This is how to do it until the library has it. 'int64.parse' reads one.
 class Numbers
 {
     static const int64 LOWEST = -9_223_372_036_854_775_808
@@ -31,44 +25,6 @@ class Numbers
         }
         return number < 0 ? String.concat ("-", text) : text
     }
-
-    /// Only digits, with a '-' in front of them or without.
-    static const int64 parse (const String text)
-        throws only NoNumberException
-    {
-        const bool isNegative = text.byteLength > 0 ? text[0] == '-' : false
-        const int64 start = isNegative ? 1 : 0
-        if (text.byteLength <= start)
-        {
-            throw NoNumberException ("there are no digits")
-        }
-        // a negative number all the time, since the lowest one has no positive counterpart
-        int64 number = 0
-        for (int64 i = start; i < text.byteLength; ++i)
-            invariant number <= 0
-        {
-            const uint8 byte = text[i]
-            if (byte < '0' or byte > '9')
-            {
-                throw NoNumberException ("this is no digit")
-            }
-            const int64 digit = int64 (byte - '0')
-            if (number < (LOWEST + digit) / 10)
-            {
-                throw NoNumberException ("this number is too large")
-            }
-            number = number * 10 - digit
-        }
-        if (isNegative)
-        {
-            return number
-        }
-        if (number == LOWEST)
-        {
-            throw NoNumberException ("this number is too large")
-        }
-        return -number
-    }
 }
 
 class NumbersTest
@@ -82,51 +38,14 @@ class NumbersTest
         check (Numbers.toText (Numbers.LOWEST) == "-9223372036854775808")
     }
 
-    @test
-    static void readsNumbers ()
-    {
-        const int64 positive = Numbers.parse ("1203")
-        check (positive == 1203)
-        const int64 negative = Numbers.parse ("-45")
-        check (negative == -45)
-    }
-
     /// Each number can be read again, also the largest and the lowest one.
     @test
     static void readsWhatItWrites ()
     {
         for (const int64 number in [0, 9, -10, 1_000_000_000_000_000_000, 9_223_372_036_854_775_807, Numbers.LOWEST])
         {
-            const int64 again = Numbers.parse (Numbers.toText (number))
+            const int64 again = int64.parse (Numbers.toText (number))
             check (again == number)
         }
-    }
-
-    @test (throws: NoNumberException)
-    static void refusesTooLarge ()
-    {
-        const int64 number = Numbers.parse ("9223372036854775808")
-        print (number)
-    }
-
-    @test (throws: NoNumberException)
-    static void refusesTooLow ()
-    {
-        const int64 number = Numbers.parse ("-9223372036854775809")
-        print (number)
-    }
-
-    @test (throws: NoNumberException)
-    static void refusesLetters ()
-    {
-        const int64 number = Numbers.parse ("12a")
-        print (number)
-    }
-
-    @test (throws: NoNumberException)
-    static void refusesNothing ()
-    {
-        const int64 number = Numbers.parse ("-")
-        print (number)
     }
 }
