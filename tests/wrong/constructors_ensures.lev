@@ -41,7 +41,22 @@ class Shape : Named
         return named.getNumber ()
     }
 
+    static const bool isFirst (const Shape first, const Shape second)
+        never throws
+    {
+        const Shape same = first
+        return second.x > 0 and same.getArea () > 0
+    }
+
+    static const bool isAny (const Shape shape)
+        never throws
+    {
+        return exists (const Shape other in [copy (shape)]) other.getArea () > 0
+    }
+
     Shape (const int64 x)
+        ensures Shape.isFirst (first: this, second: this)
+        ensures Shape.isAny (this)
         ensures this.getArea () > 0
         ensures this.getDouble () > 0
         ensures Shape.getNumberOf (this) > 0
