@@ -777,31 +777,28 @@ namespace levain
                 open ();
                 close ();
                 line ("");
-                if (isComplete (symbol))
+                line ("lv::Object* copyTo (lv::Context& context) const override");
+                open ();
+                if (isImmutable (symbol))
                 {
-                    line ("lv::Object* copyTo (lv::Context& context) const override");
+                    line ("if (lv::Object* same = lv::countObject (context, *this))");
                     open ();
-                    if (isImmutable (symbol))
-                    {
-                        line ("if (lv::Object* same = lv::countObject (context, *this))");
-                        open ();
-                        line ("return same;");
-                        close ();
-                    }
-                    std::string copy =
-                        "lv::New<" + name + ">{context, 0" + copies + "}.box.release ();";
-                    if (getInvariants (symbol).empty ())
-                    {
-                        line ("return " + copy);
-                    }
-                    else
-                    {
-                        line ("auto* result = " + copy);
-                        line ("result->isBroken = isBroken;");
-                        line ("return result;");
-                    }
+                    line ("return same;");
                     close ();
                 }
+                std::string copy =
+                    "lv::New<" + name + ">{context, 0" + copies + "}.box.release ();";
+                if (getInvariants (symbol).empty ())
+                {
+                    line ("return " + copy);
+                }
+                else
+                {
+                    line ("auto* result = " + copy);
+                    line ("result->isBroken = isBroken;");
+                    line ("return result;");
+                }
+                close ();
                 for (const Symbol* function : m_program.functions)
                 {
                     if (function->isVirtual && function->owner == symbol)
@@ -809,7 +806,8 @@ namespace levain
                         line ((function->overridden == nullptr ? "virtual " : "") +
                               getMethod (function, "") +
                               (function->overridden != nullptr ? " override" : "") +
-                              (function->isAbstract ? " = 0;" : ";"));
+                              // a constructor makes an object of the base class, for its fields
+                              (function->isAbstract ? " { std::abort (); }" : ";"));
                     }
                 }
                 for (const auto& [other, function] : symbol->entries)
@@ -884,24 +882,6 @@ namespace levain
             isOnlyPromise (const Symbol* symbol)
             {
                 return symbol->isInterface && !symbol->isUsed;
-            }
-
-            /** Whether a class has no function without a body, so that there are objects of it. */
-            static bool
-            isComplete (const Symbol* symbol)
-            {
-                std::set<std::string> known;
-                for (; symbol != nullptr; symbol = symbol->base)
-                {
-                    for (const auto& [name, member] : symbol->members)
-                    {
-                        if (known.insert (name).second && member->isAbstract)
-                        {
-                            return false;
-                        }
-                    }
-                }
-                return true;
             }
 
             void
@@ -3113,7 +3093,9 @@ namespace levain
                     return checks.empty () ? name : "(" + checks + ", " + name + ")";
                 }
                 name = node->present ? "(*" + name + ")" : name;
-                return node->isLastUse ? "std::move (" + name + ")" : name;
+                return node->isLastUse || (node->isMovedOut && !isPlain (node->type))
+                           ? "std::move (" + name + ")"
+                           : name;
             }
 
             std::string

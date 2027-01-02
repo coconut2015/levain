@@ -1,0 +1,1 @@
+constructor_missing.lev:6:5: error: the constructor gives no value to 'y'; each field gets one, outside of any other block [wrong-constructor]

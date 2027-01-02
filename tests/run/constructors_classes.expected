@@ -1,0 +1,11 @@
+square! 2
+square! 12 shape
+square! 2
+6
+1 4
+release 1
+bad pair
+2
+release 2
+release 1
+exit code 0

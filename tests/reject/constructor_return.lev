@@ -1,0 +1,15 @@
+class Box
+{
+    const int64 x
+    const int64 y
+
+    Box (const int64 x)
+    {
+        this.x = x
+        if (x > 0)
+        {
+            return
+        }
+        this.y = x
+    }
+}

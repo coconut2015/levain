@@ -399,8 +399,12 @@ namespace levain
                     return;
                 }
                 const Symbol* used = getUsed (node);
-                if (used != nullptr && used->kind == SymbolKind::Class &&
-                    used->node->tree->getModule () == node->tree->getModule ())
+                if (node->isWhole)
+                {
+                    // the base class has made the fields that only it can see
+                }
+                else if (used != nullptr && used->kind == SymbolKind::Class &&
+                         used->node->tree->getModule () == node->tree->getModule ())
                 {
                     checkInheritedFields (node, used);
                 }

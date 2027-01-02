@@ -82,6 +82,8 @@ text in the error output and no JSON.
 ## Classes
 
 - **wrong-inheritance**: Nobody can inherit from this. A base class has a `virtual` function.
+- **wrong-constructor**: Each field gets its value once, outside of any other block, and the whole object is only there after that. A constructor has
+  no `return`, and calls the one of its base class with `: Base (...)`.
 - **wrong-override**: The function does not fit to the one that it replaces, or a mark is missing: `override` for a base class, and
   `@overrides` for an interface.
 - **wrong-interface**: This is no interface, or the class does not have it.

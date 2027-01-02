@@ -1,0 +1,144 @@
+// A constructor calls that of its base class, and what it has made already is released after an exception.
+import system:Exception
+import system:Releasable
+
+class BadSizeException : Exception
+{
+    const int64 size
+}
+
+class Shape
+{
+    const String name
+    int64[] sizes
+
+    Shape (const String name)
+    {
+        this.name = String.concat (name, "!")
+        this.sizes = [1]
+        this.sizes.append (2)
+    }
+
+    virtual const int64 area () const = 0
+
+    virtual const String getKind () const
+    {
+        return "shape"
+    }
+}
+
+class Square : Shape
+{
+    const int64[] more
+
+    Square (const int64 size) : Shape (name: "square")
+        ensures this.more.length == size
+    {
+        if (size < 0)
+        {
+            throw BadSizeException (message: "too small", size: size)
+        }
+        print (this.name, this.sizes.length)
+        this.more = array (size, 7)
+        this.sizes.append (3)
+    }
+
+    override const int64 area () const
+    {
+        return this.sizes.length * this.more.length
+    }
+}
+
+class Handle : Releasable
+{
+    const int64 id
+    bool isOpen
+
+    Handle (const int64 id)
+        ensures not this.isReleased ()
+    {
+        this.id = id
+        this.isOpen = true
+    }
+
+    @overrides
+    const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    @overrides
+    void release ()
+    {
+        if (this.isOpen)
+        {
+            print ("release", this.id)
+            this.isOpen = false
+        }
+    }
+}
+
+class Pair : Releasable
+{
+    const Handle first
+    const Handle second
+
+    Pair (const bool isBad)
+    {
+        this.first = Handle (1)
+        if (isBad)
+        {
+            throw BadSizeException (message: "bad pair", size: 0)
+        }
+        this.second = Handle (2)
+    }
+}
+
+template <T>
+class Stack
+{
+    T[] items
+    int64 count
+
+    Stack ()
+        ensures this.count == 0
+    {
+        this.items = []
+        this.count = 0
+    }
+
+    void push (const T item)
+    {
+        this.items.append (copy (item))
+        this.count += 1
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Square square = Square (3)
+        square.sizes.append (5)
+        const int64 area = square.area ()
+        const String kind = square.getKind ()
+        print (square.name, area, kind)
+        const Shape shape = Square (2)
+        const int64 other = shape.area ()
+        print (other)
+        Stack<int64> stack = Stack<int64> ()
+        stack.push (4)
+        print (stack.count, stack.items[0])
+        try
+        {
+            const Pair pair = Pair (true)
+            print (pair.first.id)
+        }
+        catch (const BadSizeException exception)
+        {
+            print (exception.getMessage ())
+        }
+        const Pair pair = Pair (false)
+        print (pair.second.id)
+    }
+}

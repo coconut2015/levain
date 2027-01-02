@@ -18,6 +18,7 @@
 #include "node.hpp"
 
 #include <cookmem.h>
+#include <deque>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -128,6 +129,13 @@ namespace levain
             return node;
         }
 
+        /** Keeps a name that is not in the source for as long as the nodes. */
+        std::string_view
+        keepName (std::string name)
+        {
+            return m_names.emplace_back (std::move (name));
+        }
+
     private:
         std::string m_source;
         std::string m_path;
@@ -136,5 +144,6 @@ namespace levain
         mutable std::vector<std::size_t> m_lineStarts; // found when somebody asks
         cookmem::CachedMemContext<> m_context;
         Node* m_root = nullptr;
+        std::deque<std::string> m_names;
     };
 }

@@ -42,6 +42,7 @@ add_executable (levain
     src/main.cpp
     src/module.cpp
     src/node.cpp
+    src/constructors.cpp
     src/parser.cpp
     src/program.cpp
     src/prover.cpp

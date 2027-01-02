@@ -102,7 +102,7 @@ and constant. Everything else can be used in the whole module, and nowhere else.
    :start-after: /// What is public
    :end-before: public void take
 
-- An object can only be made by others if all fields of its class are public. Here they need
+- An object can only be made by others if all fields of its class are public, or if it has a ``public`` constructor. Here they need
   ``Vault.open``.
 - Fields can be public, as ``id`` and ``label`` here. Better are functions such as ``getId ()``, and ``setLabel (...)`` for what others can
   change, since the field itself can still change then. Within the module, a field is enough.

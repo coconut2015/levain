@@ -1,0 +1,17 @@
+class Box
+{
+    const int64 x
+    const int64 y
+
+    Box (const int64 x)
+    {
+        this.x = x
+        this.show ()
+        this.y = x
+    }
+
+    void show () const
+    {
+        print (this.x)
+    }
+}

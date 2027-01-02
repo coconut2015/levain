@@ -599,7 +599,7 @@ stops the program at that place, and not somewhere else later. What may change i
 | `@unsafe`, `NativeHandle` | files, the network, and all wrappers | [unsafe.md](unsafe.md), steps 1 and 2 |
 | The limits of `@unsafe` that have no name yet: several tasks can call it at once, the same arguments give the same result, it does nothing outside of the program | without the first one, no task can read a file. The last one keeps writing out of a `transaction` | open in [unsafe.md](unsafe.md) |
 | `changes only` | the interfaces for reading and writing | decided, not built |
-| Constructors | `HashMap<String, int64> ()` | decided, not built |
+| Constructors | `HashMap<String, int64> ()` | built |
 | A template that asks for an interface | keys of a `HashMap` and a `TreeMap` | not designed |
 | A result that is a part of `this`, or `null` | `find` | not designed |
 | `Releasable` in arrays and as `T?` | a list of connections | not designed |
@@ -623,7 +623,7 @@ A class that contains itself is not needed for the library, since trees can be i
 
 Each step is one pull request or a few. Steps 1 to 6 of [threads.md](threads.md) come before all of them, and so do steps 1 to 3 of [agents.md](agents.md). Its step 7, tasks that cost no thread, comes together with the network.
 
-1. **What the language needs**: arrays in arrays that change in place (done), then constructors, `changes only`, templates that ask for an interface, functions of number types in Levain, a part or `null` as a result, and `Releasable` in arrays. Each that is not designed gets a design of its own first.
+1. **What the language needs**: arrays in arrays that change in place (done), constructors (done), then `changes only`, templates that ask for an interface, functions of number types in Levain, a part or `null` as a result, and `Releasable` in arrays. Each that is not designed gets a design of its own first.
 2. **Texts, `TreeMap`, `TreeSet`, `PriorityQueue` and `ArrayDeque`.** They need no C. `int128` comes here too.
 3. **`@unsafe` and `@native`**, with the limits that are open and the separate memory. `Math`, the clock and `SecureRandom` are the first users, and then `HashMap` and `HashSet`, which need a random start.
 4. **Files**, input and output, `Console`, `Program`, `Process`, time and random numbers.

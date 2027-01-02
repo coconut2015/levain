@@ -54,7 +54,8 @@ Every function belongs to a class:
        }
    }
 
-- An object is made with all of its fields, as in ``Account (id: 1, balance: 100)``.
+- An object is made with all of its fields, as in ``Account (id: 1, balance: 100)``, unless its class has a
+  :ref:`constructor <constructors>`.
 - Its own fields and functions are always written with ``this.``.
 - A ``static`` function has no object, and is called with its class:
   ``Account.open (1)``. A constant is ``static const``, and is written without the
@@ -63,6 +64,42 @@ Every function belongs to a class:
 - ``public`` goes in front of what :doc:`other modules <modules>` can use. A missing ``const`` is no
   error there.
 - A program starts with the ``static void main ()`` of one of its classes.
+
+.. _constructors:
+
+Constructors
+------------
+
+A class can have one constructor. It has the name of the class, and no type in front of it:
+
+.. literalinclude:: ../../tests/docs/constructors.lev
+   :start-after: // [class]
+   :end-before: // [class end]
+
+.. literalinclude:: ../../tests/docs/constructors.lev
+   :start-after: // [use]
+   :end-before: // [use end]
+   :dedent: 8
+
+- **Each field gets its value once**, in a statement of its own outside of any other block. Use ``a ? b : c`` or a variable if it depends on
+  something. The field can be read after that.
+- **The object is there when all fields have a value.** From then on, ``this`` can be used as in any other function, and fields without ``const`` can
+  change. So nobody ever sees an object that is not finished.
+- It can have contracts and throw exceptions. ``ensures`` can use ``this``, and ``requires`` cannot, since there is no object yet.
+- If it throws an exception, the fields that have a value already are released if they have to be.
+- There is no ``return`` in it.
+- If a class has a constructor, there is no other way to make its objects. Other ways get names, as ``static`` functions that call it.
+- Exceptions, singletons and classes with a field with ``&`` cannot have one yet.
+
+A class with a base class makes that part first, with its constructor or with all of its fields:
+
+.. literalinclude:: ../../tests/docs/constructors.lev
+   :start-after: // [base]
+   :end-before: // [base end]
+
+- If the base class has a constructor, each class that inherits from it needs one too.
+- In the constructor of a class that others can inherit from, or that has an interface, ``this`` is only there for its fields. A class that inherits from it
+  has not set its own fields yet, so none of its functions could work.
 
 What can change
 ---------------

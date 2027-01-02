@@ -1,0 +1,1 @@
+constructor_early.lev:9:9: error: no function of the object can run before all of its fields have a value [wrong-constructor]

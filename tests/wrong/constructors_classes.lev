@@ -1,0 +1,40 @@
+class Shape
+{
+    const int64 x
+
+    Shape (const int64 x)
+    {
+        this.x = x
+        this.show ()
+    }
+
+    virtual void show () const
+    {
+        print (this.x)
+    }
+}
+
+class Square : Shape
+{
+    const int64 y
+
+    Square (const int64 y)
+    {
+        this.y = y
+    }
+}
+
+class Circle : Shape
+{
+    const int64 z
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Circle circle = Circle (x: 1, z: 2)
+        const Shape shape = Shape (x: 1)
+        print (circle.z, shape.x)
+    }
+}

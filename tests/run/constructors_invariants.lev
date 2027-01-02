@@ -1,0 +1,80 @@
+/// What a constructor makes keeps the invariants of its class, which is proved or checked.
+class Span
+{
+    int64 from
+    int64 to
+    int64[] marks
+
+    invariant this.from <= this.to
+
+    Span (const int64 from, const int64 length)
+        requires length >= 0
+        requires from >= 0 and from < 1000 and length < 1000
+        ensures this.to - this.from == length
+    {
+        this.from = from
+        this.to = from + length
+        this.marks = []
+        this.grow ()
+    }
+
+    void grow ()
+        ensures this.to == old (this.to) and this.from == old (this.from)
+    {
+        this.marks.append (this.to)
+    }
+
+    void move (const int64 by)
+        requires by >= 0 and by < 1000
+    {
+        this.to += by
+        this.from += by
+    }
+}
+
+class Wrong
+{
+    const int64 low
+    const int64 high
+
+    invariant this.low <= this.high
+
+    /// Not proved: the invariant, and what it ensures.
+    Wrong (const int64 low, const int64 high)
+        ensures this.low > 0
+    {
+        this.low = low
+        this.high = high
+    }
+}
+
+class Main
+{
+    static const int64 measure (const int64 length)
+        requires length >= 0 and length < 100
+        ensures result == length
+    {
+        const Span span = Span (from: 1, length: length)
+        return span.to - span.from
+    }
+
+    static void main ()
+    {
+        Span span = Span (from: 2, length: 3)
+        span.move (4)
+        print (span.from, span.to, span.marks.length, Main.measure (5))
+        Span[] spans = []
+        @context
+        {
+            const String text = String.concat ("a", "b")
+            print (text)
+            const Span inner = Span (from: 1, length: 1)
+            spans.append (copy (inner))
+        }
+        spans.append (Span (from: 7, length: 1))
+        print (spans[0].marks[0], spans[1].from)
+        const Wrong right = Wrong (low: 1, high: 2)
+        const Wrong wrong = Wrong (low: 2, high: right.low)
+        print (wrong.low)
+    }
+}

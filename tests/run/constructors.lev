@@ -1,0 +1,43 @@
+/// Each field of a new object is set once, and then the constructor can use the whole object.
+class Point
+{
+    const int64 x
+}
+
+class Box
+{
+    const String name
+    int64[] items
+    const Point corner
+    int64 count
+
+    Box (const String name, const int64 size)
+        requires size > 0
+        ensures this.items.length == size
+        ensures this.count == 1
+    {
+        this.name = String.concat (name, "!")
+        const int64 twice = size * 2
+        this.items = array (size, twice)
+        this.corner = Point (this.items.length)
+        this.count = 0
+        this.items[0] = 9
+        this.count += 1
+        this.show ()
+    }
+
+    void show () const
+    {
+        print (this.name, this.items.length, this.items[0], this.corner.x, this.count)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Box box = Box (name: "a", size: 3)
+        box.items.append (1)
+        box.show ()
+    }
+}

@@ -1,0 +1,35 @@
+import system:Exception
+
+class BadException : Exception
+{
+    BadException () : Exception (message: "bad")
+    {
+        print (1)
+    }
+}
+
+class View
+{
+    const int64[]& values
+
+    View (const int64[] values)
+    {
+        this.values = values
+    }
+}
+
+@singleton
+class Store
+{
+    const int64 x
+
+    Store ()
+    {
+        this.x = 1
+    }
+
+    static const Store& getInstance ()
+    {
+        return Store ()
+    }
+}

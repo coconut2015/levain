@@ -1,0 +1,23 @@
+class Box
+{
+    const int64[] fixed
+    int64[] items
+
+    Box (const int64[] fixed)
+    {
+        this.fixed = fixed
+        this.items = [1]
+        const int64[] same = this.items
+        this.items.append (1)
+        print (same.length)
+    }
+
+    static void main ()
+    {
+        int64[] values = [1]
+        Box box = Box (values)
+        values[0] = 2
+        box.items.append (1)
+        print (box.fixed[0])
+    }
+}

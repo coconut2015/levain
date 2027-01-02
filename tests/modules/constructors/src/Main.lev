@@ -1,0 +1,11 @@
+import constructors:Square
+
+class Main
+{
+    static void main ()
+    {
+        Square square = Square (4)
+        square.add (5)
+        print (square.getName (), square.getCount (), square.area ())
+    }
+}

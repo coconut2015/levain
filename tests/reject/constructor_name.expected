@@ -1,0 +1,1 @@
+constructor_name.lev:5:5: error: a constructor has the name of its class, 'Box', and any other function has a type in front of its name [wrong-name]

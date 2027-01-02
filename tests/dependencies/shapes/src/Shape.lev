@@ -1,0 +1,33 @@
+/// Its fields are only for this module, so others need the constructor.
+public class Shape
+{
+    const String name
+    int64[] sizes
+
+    public Shape (const String name)
+        requires name.byteLength > 0
+        ensures this.getCount () == 1
+    {
+        this.name = String.concat (name, "!")
+        this.sizes = [1]
+    }
+
+    public const int64 getCount () const
+        never throws
+    {
+        return this.sizes.length
+    }
+
+    public void add (const int64 size)
+    {
+        this.sizes.append (size)
+    }
+
+    public const String getName () const
+    {
+        return this.name
+    }
+
+    public virtual const int64 area () const = 0
+        never throws
+}

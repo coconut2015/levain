@@ -35,7 +35,7 @@ class Shop
 Context<Shop> shop = Context<Shop> (Shop ())
 ```
 
-(`Shop ()` needs constructors, which are decided and not built.)
+(`Shop ()` is a constructor.)
 
 **The content is one object, and all that it has is in the memory of the context**: its maps and arrays, with their texts. So nobody has to tell a map to which context it
 belongs. An array knows its context already today, and grows there. For a single map, the map is the content: `Context<HashMap<String, int64>>`.

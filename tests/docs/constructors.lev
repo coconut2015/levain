@@ -1,0 +1,67 @@
+// [class]
+class Table
+{
+    const int64 columns
+    int64[] cells
+
+    Table (const int64 rows, const int64 columns)
+        requires rows > 0 and rows < 1000
+        requires columns > 0 and columns < 1000
+        ensures this.columns == columns
+    {
+        this.columns = columns
+        this.cells = array (rows * columns, 0)
+        this.mark (1) // all fields have a value here
+    }
+
+    void mark (const int64 value)
+    {
+        this.cells[0] = value
+    }
+}
+// [class end]
+
+// [base]
+class Shape
+{
+    const String name
+
+    Shape (const String name)
+    {
+        this.name = name
+    }
+
+    virtual const int64 area () const = 0
+        never throws
+}
+
+class Square : Shape
+{
+    const int64 side
+
+    Square (const int64 side) : Shape ("square")
+        requires side > 0 and side < 1000
+    {
+        this.side = side
+    }
+
+    override const int64 area () const
+        never throws
+    {
+        return this.side * this.side
+    }
+}
+// [base end]
+
+class Main
+{
+    static void main ()
+    {
+        // [use]
+        Table table = Table (rows: 3, columns: 4)
+        table.mark (7)
+        // [use end]
+        const Square square = Square (5)
+        print (table.cells.length, table.cells[0], square.name, square.area ())
+    }
+}

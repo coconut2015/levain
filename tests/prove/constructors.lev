@@ -1,0 +1,58 @@
+/// What is proved about constructors, and what must not be.
+class Range
+{
+    const int64 from
+    const int64 to
+
+    invariant this.from <= this.to
+
+    /// Right.
+    Range (const int64 from, const int64 length)
+        requires length >= 0 and length < 100
+        requires from >= 0 and from < 100
+        ensures this.to == from + length
+    {
+        this.from = from
+        this.to = from + length
+    }
+}
+
+class Loose
+{
+    const int64 low
+    int64 high
+
+    invariant this.low <= this.high
+
+    /// Wrong: the invariant does not hold for all arguments, and neither does the contract.
+    Loose (const int64 low, const int64 high)
+        ensures this.high > 0
+    {
+        this.low = low
+        this.high = high
+    }
+
+    void raise ()
+        requires this.high < 100
+    {
+        this.high += 1
+    }
+}
+
+class Main
+{
+    /// Right, and then wrong: nothing says what the constructor does besides its contract.
+    static void use ()
+    {
+        const Range range = Range (from: 1, length: 2)
+        check (range.to == 3)
+        check (range.from == 1)
+    }
+
+    static void main ()
+    {
+        Main.use ()
+        Loose loose = Loose (low: 1, high: 2)
+        loose.raise ()
+    }
+}

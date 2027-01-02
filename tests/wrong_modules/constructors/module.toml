@@ -1,0 +1,5 @@
+name = "constructors"
+version = "0.1.0"
+
+[dependencies]
+shapes = { path = "../../dependencies/shapes" }

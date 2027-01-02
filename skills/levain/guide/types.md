@@ -85,6 +85,45 @@ false 1
 - Before a field or a variable that can change is compared with `null`, give it a `const` name.
 - `print` writes numbers, characters, texts and bools, but no arrays and objects.
 
+## Constructors
+
+```levain
+class Table
+{
+    const int64 columns
+    int64[] cells
+
+    Table (const int64 rows, const int64 columns)
+        requires rows > 0 and rows < 1000
+        requires columns > 0 and columns < 1000
+        ensures this.columns == columns
+    {
+        this.columns = columns
+        this.cells = array (rows * columns, 0)
+        this.cells[0] = 1
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Table table = Table (rows: 2, columns: 3)
+        print (table.columns, table.cells.length, table.cells[0])
+    }
+}
+```
+
+```output
+3 6 1
+```
+
+- Each field gets its value once, in a statement outside of any other block. After the last one, `this` is the whole object.
+- There is no `return`, and no second constructor. Other ways to make an object are `static` functions with a name.
+- A class with a base class calls its constructor: `Square (const int64 side) : Shape (name: "square")`. Then `this` is only for fields if others can
+  inherit from the class, or if it has an interface.
+- A class without a constructor is made with all of its fields by name.
+
 ## Arrays and the bytes of a text
 
 ```levain

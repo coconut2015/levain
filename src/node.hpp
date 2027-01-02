@@ -124,6 +124,14 @@ namespace levain
          * end.
          */
         bool isAdded = false;
+        /** Of a function: whether it is the constructor of its class. */
+        bool isConstructor = false;
+        /** Of a call: whether a constructor makes its object here, of all fields at once. */
+        bool isWhole = false;
+        /** Of a call: whether it makes the part of an object that its base class has. */
+        bool isBase = false;
+        /** Whether nothing uses this name or field any more, so that an object can take it over. */
+        bool isMovedOut = false;
         bool isPublic = false;
         bool isStatic = false;
         bool isConst = false;

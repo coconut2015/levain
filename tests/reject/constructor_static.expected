@@ -1,0 +1,1 @@
+constructor_static.lev:3:12: error: only 'public' can stand before a constructor [wrong-syntax]

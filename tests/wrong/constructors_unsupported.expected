@@ -1,0 +1,3 @@
+constructors_unsupported.lev:5:5: error: a constructor of an exception is not supported yet [not-supported]
+constructors_unsupported.lev:15:5: error: a constructor of a class that has a field with '&' is not supported yet [not-supported]
+constructors_unsupported.lev:26:5: error: a constructor of a singleton is not supported yet [not-supported]
