@@ -1,0 +1,48 @@
+// A constructor can take functions, as all other ones.
+class Table
+{
+    const int64[] values
+    int64 sum
+
+    Table (const int64 count, const int64 (const int64) make)
+        requires count >= 0 and count < 100
+        ensures this.values.length == count
+    {
+        int64[] values = []
+        for (int64 i = 0; i < count; ++i)
+        {
+            const int64 value = make (i)
+            values.append (value)
+        }
+        this.values = copy (values)
+        this.sum = 0
+        for (const int64 value in this.values)
+        {
+            this.sum += value
+        }
+    }
+}
+
+template <T>
+class Largest
+{
+    const T value
+
+    Largest (const T first, const T second, const bool (const T, const T) less)
+    {
+        this.value = less (first, second) ? second : first
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const int64 factor = 3
+        const Table table = Table (count: 4, make: (const int64 i) => i * factor)
+        const Table squares = Table (count: 4, make: (const int64 i) => i * i)
+        print (table.values[3], table.sum, squares.values[3], squares.sum)
+        const Largest<int64> largest = Largest<int64> (first: 3, second: 7, less: (const int64 a, const int64 b) => a < b)
+        print (largest.value)
+    }
+}

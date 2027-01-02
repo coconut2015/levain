@@ -1480,6 +1480,20 @@ namespace levain
                 {
                     change (name);
                 }
+                if (node->kind != NodeKind::Let || !node->lastChild->isWhole)
+                {
+                    return;
+                }
+                // a constructor moves its fields into the object
+                for (const Node* argument = node->lastChild->firstChild->next; argument != nullptr;
+                     argument = argument->next)
+                {
+                    const Node* field = valueOf (argument);
+                    if (field->isMovedOut && !isPlain (field->type))
+                    {
+                        change (field);
+                    }
+                }
             }
 
             // a 'finally' block runs after the result is made and before the caller gets it
@@ -1997,6 +2011,15 @@ namespace levain
                         }
                         std::string who =
                             name.symbol == nullptr ? "the result" : "'" + name.symbol->name + "'";
+                        if (event.node->isMovedOut)
+                        {
+                            report (event.node, "still-used",
+                                    "all fields have a value here, so they move into the object, "
+                                    "but " +
+                                        who + " refers to " + what +
+                                        " and is still needed; get it again after this");
+                            return;
+                        }
                         report (event.node, "still-used",
                                 reference.canChange ? what + " cannot be used here, since " + who +
                                                           " can change it and is still needed"

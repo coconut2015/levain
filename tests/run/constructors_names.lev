@@ -38,6 +38,7 @@ class Square : Shape
 class Same : Shape
 {
     const int64 size
+    const Shape other
 
     static const bool isSmall (const Shape shape)
         never throws
@@ -70,6 +71,12 @@ class Same : Shape
         return size == area and Same.isSmall (other)
     }
 
+    const Shape& getOther () const
+        never throws
+    {
+        return this.other
+    }
+
     /// Here, 'result' is another object.
     static int64[] getAreas (const Same same, const Shape other)
         never throws
@@ -80,11 +87,13 @@ class Same : Shape
 
     Same (const Shape other, const int64 size) : Shape (1)
         requires size == other.getArea ()
+        ensures this.getOther ().getArea () == size and this.other.getArea () == size
         ensures Same.getAreas (same: this, other: other).length == 2
         ensures Same.matches (same: this, area: other.getArea ()) and Same.isLike (same: this, other: other)
         ensures this.size == other.getArea () and (size >= 100 or Same.isSmall (other))
     {
         this.size = size
+        this.other = copy (other)
     }
 }
 
