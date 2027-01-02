@@ -91,7 +91,14 @@ class Shape : Named
         return shapes[0].getArea () > 0
     }
 
+    const Shape& getSame () const
+        never throws
+    {
+        return this
+    }
+
     Shape (const int64 x, const Shape? other)
+        ensures this.getSame ().getArea () > 0
         ensures Shape.getLastArea (this) > 0
         ensures other == null or Shape.isLarge (shape: this, other: other)
         ensures other == null or other.accepts (this)

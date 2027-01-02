@@ -12428,7 +12428,7 @@ namespace levain
             const Type*
             inferConstructor (Node* node, Symbol* found)
             {
-                Symbol* constructor = getConstructor (found);
+                Symbol* constructor = chooseInstance (node, getConstructor (found));
                 setCallee (node, constructor);
                 checkArguments (node, constructor->parameters, true);
                 return constructor->type;
@@ -12571,7 +12571,7 @@ namespace levain
             using Names = std::set<const Symbol*>;
 
             /** Whether a value can have such an object in it. Its fields are complete. */
-            static bool
+            bool
             canHold (const Node* node, const Symbol* owner, const Names& names)
             {
                 if (node->type != nullptr && isPlain (node->type))
@@ -12588,6 +12588,12 @@ namespace levain
                 {
                     return false;
                 }
+                const Symbol* called = getCalled (node);
+                if (called != nullptr && node->kind == NodeKind::Call)
+                {
+                    const Names inner = getHeld (node, called, owner, names);
+                    return !inner.empty () && canReturn (called, owner, inner);
+                }
                 bool result = isObject (node);
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
@@ -12596,8 +12602,73 @@ namespace levain
                 return result;
             }
 
+            /** The parameters of a function that get such an object in a call. */
+            Names
+            getHeld (const Node* call, const Symbol* called, const Symbol* owner,
+                     const Names& names)
+            {
+                Names result;
+                const Node* argument = call->firstChild->next;
+                for (const Symbol* parameter : called->parameters)
+                {
+                    if (argument == nullptr || canHold (argument, owner, names))
+                    {
+                        result.insert (parameter);
+                    }
+                    argument = argument == nullptr ? nullptr : argument->next;
+                }
+                return result;
+            }
+
+            std::set<const Symbol*> m_asked; // the functions that canReturn is looking at
+
+            /** Whether a function can return such an object, if it is in these parameters. */
+            bool
+            canReturn (const Symbol* function, const Symbol* owner, Names names)
+            {
+                const Node* body = function->node->lastChild;
+                if (function->isVirtual || function->owner->isInterface ||
+                    body->kind != NodeKind::Block || !m_asked.insert (function).second)
+                {
+                    return true;
+                }
+                addAllNames (body, owner, names);
+                const bool result = hasReturn (body, owner, names);
+                m_asked.erase (function);
+                return result;
+            }
+
+            bool
+            hasReturn (const Node* node, const Symbol* owner, const Names& names)
+            {
+                if (node->kind == NodeKind::Return)
+                {
+                    return node->firstChild != nullptr && canHold (node->firstChild, owner, names);
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (hasReturn (child, owner, names))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /** The same as addNames, until there are no more. */
+            void
+            addAllNames (const Node* node, const Symbol* owner, Names& names)
+            {
+                std::size_t count;
+                do
+                {
+                    count = names.size ();
+                    addNames (node, owner, names);
+                } while (count != names.size ());
+            }
+
             /** Adds the variables that get such an object, in whatever way. */
-            static void
+            void
             addNames (const Node* node, const Symbol* owner, Names& names)
             {
                 const auto isHeld = [&] (const Node* child)
@@ -12674,36 +12745,27 @@ namespace levain
              * Nobody knows all that can replace it, so it does not matter what it does. All objects
              * without these names are complete.
              */
-            static const Symbol*
+            const Symbol*
             findVirtual (const Node* node, Names names, Search& search)
             {
-                std::size_t count;
-                do
-                {
-                    count = names.size ();
-                    addNames (node, search.owner, names);
-                } while (count != names.size ());
+                addAllNames (node, search.owner, names);
                 return findCall (node, names, search);
             }
 
-            static const Symbol*
+            const Symbol*
             findCall (const Node* node, const Names& names, Search& search)
             {
                 const Symbol* called = getCalled (node);
                 if (called != nullptr && node->kind == NodeKind::Call)
                 {
-                    std::vector<bool> isHeld;
-                    for (const Node* argument = node->firstChild->next; argument != nullptr;
-                         argument = argument->next)
-                    {
-                        isHeld.push_back (canHold (argument, search.owner, names));
-                    }
-                    if (std::find (isHeld.begin (), isHeld.end (), true) != isHeld.end ())
+                    Names inner = getHeld (node, called, search.owner, names);
+                    if (!inner.empty ())
                     {
                         if (called->isVirtual || called->owner->isInterface)
                         {
                             const Node* object = node->firstChild->next;
-                            const bool isOwn = isHeld.front () && isA (search.owner, called->owner);
+                            const bool isOwn = inner.count (called->parameters.front ()) != 0 &&
+                                               isA (search.owner, called->owner);
                             const Symbol* own = isOwn ? findOwn (search.owner, called) : called;
                             const bool isThisOne = isOwn && isThis (object);
                             if (!search.isForRelease || !isThisOne || own->isAbstract)
@@ -12711,16 +12773,9 @@ namespace levain
                                 return own;
                             }
                             called = own; // the object has exactly this class
+                            inner = getHeld (node, called, search.owner, names);
                         }
-                        Names inner;
-                        for (std::size_t i = 0; i < called->parameters.size (); ++i)
-                        {
-                            if (i >= isHeld.size () || isHeld[i])
-                            {
-                                inner.insert (called->parameters[i]);
-                            }
-                        }
-                        if (!isPlain (called->type))
+                        if (!isPlain (called->type) && canReturn (called, search.owner, inner))
                         {
                             // it can be a part of an argument
                             addResult (called->node->firstChild->next->next->next, inner);
