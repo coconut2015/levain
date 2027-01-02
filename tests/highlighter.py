@@ -78,6 +78,8 @@ EXAMPLES = {
     '@asm (arch: "x86_64")\n{\n    add $1   ; not Levain\n}\nreturn': [Name.Decorator, Keyword],
     'i++// not': [],
     'start = tasks (start)': [],
+    'changes only this': [Keyword.Declaration, Keyword.Declaration, Keyword],
+    'changes = changes + 1': [],
     'tasks within limit\n{': [Keyword, Keyword],
     'case within limit:': [Keyword, Keyword],
     'case within:': [Keyword],
@@ -94,7 +96,7 @@ EXAMPLES = {
 }
 for source, expected in EXAMPLES.items():
     kinds = [kind for kind, _ in lexer.get_tokens(source)]
-    found = [kind for kind in kinds if kind in (Error, Name.Decorator, Keyword, Name.Class)]
+    found = [kind for kind in kinds if kind in (Error, Name.Decorator, Keyword, Keyword.Declaration, Name.Class)]
     if found != expected:
         mistakes.append(f'{source!r} gets {kinds}')
 for mistake in mistakes:

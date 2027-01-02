@@ -9,6 +9,7 @@ They stand between the signature and the body. What is proved costs nothing, and
 | `ensures (throws E) c` | True when the exception `E` leaves it. `(throws)` is for all. |
 | `invariant c` | On a loop: true before each round and after the last one. In a class: true for each object between its functions. |
 | `never throws`, `throws only A, B` | Limits for the exceptions |
+| `changes only this.x, b, Log` | It changes nothing else that a caller can see: parameters, fields of these, and singletons by their class. What is behind a lock does not count. Write it for functions that others can replace, as in interfaces. |
 | `never errors` | No check in it can fail. This has to be proved. |
 | `never allocates`, `never waits` | It gets no memory. It waits for no task and no lock. |
 

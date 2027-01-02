@@ -1,0 +1,6 @@
+changes_only_kinds.lev:24:19: error: this changes 'this.seen', and 'Sum.put' says 'changes only this.sum' [not-allowed-change]
+changes_only_kinds.lev:97:41: error: this changes the singleton 'Registry<String>', and 'Main.register' says 'changes only Registry<int64>' [not-allowed-change]
+changes_only_kinds.lev:104:20: error: this changes the singleton 'Log', and 'Main.open' says 'changes only values' [not-allowed-change]
+changes_only_kinds.lev:113:19: error: this changes 'graph.content', and 'Main.raise' says 'changes only values' [not-allowed-change]
+changes_only_kinds.lev:114:43: error: this changes what links of 'graph' lead to, and 'Main.raise' says 'changes only values' [not-allowed-change]
+changes_only_kinds.lev:134:14: error: 'Main.fill<int64>' does not work: this changes 'other', and 'Main.fill<int64>' says 'changes only values' (changes_only_kinds.lev:126:15) [not-allowed-change]

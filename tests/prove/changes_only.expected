@@ -1,0 +1,5 @@
+changes_only.lev:103:9: note: not proved: this 'ensures' holds
+changes_only.lev:104:9: note: not proved: this 'ensures' holds
+changes_only.lev:111:9: note: not proved: this 'ensures' holds
+changes_only.lev:119:9: note: not proved: this 'ensures' holds
+changes_only.lev: proved 5 of 9 checks; the program makes the other 4 when it runs

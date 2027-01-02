@@ -1,0 +1,2 @@
+src/Account.lev:10:41: error: 'changing:Account.count' is not public, and this contract is [not-public]
+src/Account.lev:17:28: error: 'changing:Log' is not public, and this contract is [not-public]

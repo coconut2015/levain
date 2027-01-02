@@ -837,7 +837,7 @@ namespace levain
                     {
                         requireNoAllocation (function->node);
                     }
-                    else if (isOwn)
+                    else if (isOwn && contract->kind != NodeKind::ChangesOnly)
                     {
                         if (contract->kind == NodeKind::EnsuresThrown)
                         {

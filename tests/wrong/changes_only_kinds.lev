@@ -1,0 +1,137 @@
+// The same in templates, in what is released, and in a context with links.
+import system:Context
+import system:Link
+import system:Releasable
+
+template <T>
+interface Sink
+{
+    void put (const T value)
+        changes only this
+}
+
+@implements (Sink<int64>)
+class Sum
+{
+    int64 sum
+    int64[] seen
+
+    @overrides
+    void put (const int64 value)
+        changes only this.sum
+    {
+        this.sum += value
+        this.seen.append (value)
+    }
+}
+
+@singleton
+class Log
+{
+    int64 lines
+
+    static Log& getInstance ()
+    {
+        return Log (0)
+    }
+
+    void add ()
+    {
+        this.lines += 1
+    }
+}
+
+class File : Releasable
+{
+    bool isOpen
+
+    @overrides
+    void release ()
+    {
+        this.isOpen = false
+        Log.getInstance ().add ()
+    }
+
+    @overrides
+    const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+}
+
+class Node
+{
+    int64 value
+}
+
+class Graph
+{
+    int64 count
+    Link<Node>? first
+}
+
+template <T>
+@singleton
+class Registry
+{
+    int64 count
+
+    static Registry<T>& getInstance ()
+    {
+        return Registry<T> (0)
+    }
+
+    void increase ()
+        requires this.count < 1_000
+    {
+        this.count += 1
+    }
+}
+
+class Main
+{
+    static void register ()
+        changes only Registry<int64>
+    {
+        Registry<int64>.getInstance ().increase ()
+        Registry<String>.getInstance ().increase ()
+    }
+
+    /// Releasing the file changes the log.
+    static void open (int64[] values)
+        changes only values
+    {
+        const File file = File (true)
+        values.append (file.isOpen ? 1 : 0)
+    }
+
+    static void raise (Context<Graph> graph, int64[] values)
+        changes only values
+    {
+        @context (graph)
+        {
+            graph.getMutableContent ().count += 1
+            const Link<Node> link = graph.add (Node (1))
+            graph.getMutable (link).value = 2
+            graph.getMutableContent ().first = link
+        }
+        values.append (1)
+    }
+
+    template <T>
+    static void fill (T[] values, T[] other, const T value)
+        changes only values
+    {
+        values.append (copy (value))
+        other.append (copy (value))
+    }
+
+    static const int32 main (const String[] arguments)
+    {
+        int64[] values = []
+        int64[] other = []
+        Main.open (&values)
+        Main.fill (&values, other: &other, value: 1)
+        return 0
+    }
+}

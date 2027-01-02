@@ -1,0 +1,116 @@
+// What a 'changes only' can name.
+template <T>
+@singleton
+class Registry
+{
+    int64 count
+
+    static Registry<T>& getInstance ()
+    {
+        return Registry<T> (0)
+    }
+
+    void increase ()
+        requires this.count < 1_000
+    {
+        this.count += 1
+    }
+}
+
+@singleton
+class Settings
+{
+    const int64 size
+
+    static const Settings& getInstance ()
+    {
+        return Settings (4)
+    }
+}
+
+class Limits
+{
+    int64 highest
+}
+
+class Account
+{
+    int64 balance
+    const String owner
+    Limits limits
+
+    void setBalance (const int64 balance)
+        changes only this.balance, balance
+    {
+        this.balance = balance
+    }
+
+    void rename ()
+        changes only this.owner
+    {
+        this.balance = 1
+    }
+
+    void clear ()
+        changes only this, this.balance
+    {
+        this.balance = 0
+    }
+
+    void clearAll ()
+        changes only this.balance, this
+    {
+        this.balance = 0
+    }
+
+    void register ()
+        changes only Registry<int64>, Registry<int64>
+    {
+        Registry<int64>.getInstance ().increase ()
+    }
+
+    void configure ()
+        changes only Settings
+    {
+        this.balance = Settings.getInstance ().size
+    }
+
+    void clearTwice ()
+        changes only this.balance, this.balance
+    {
+        this.balance = 0
+    }
+
+    void raise ()
+        changes only Limits
+    {
+        this.limits.highest = 1
+    }
+
+    void fill (int64[] values)
+        changes only values.length
+    {
+        values.append (this.balance)
+        this.balance = 0
+    }
+
+    const int64 getBalance () const
+        changes only this
+    {
+        return this.balance
+    }
+
+    void guess ()
+        changes only limits
+    {
+        this.balance = 0
+    }
+}
+
+class Main
+{
+    static const int32 main (const String[] arguments)
+    {
+        return 0
+    }
+}

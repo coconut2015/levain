@@ -74,6 +74,7 @@ text in the error output and no JSON.
 ## Exceptions and transactions
 
 - **not-allowed-exception**: The function can throw more than its `throws only` or `never throws` says. Catch it, or allow it.
+- **not-allowed-change**: The function changes more than a `changes only` says, its own or that of what it replaces. Do not change it, or allow it.
 - **never-thrown**: Nothing throws this here, or a `catch` above has caught it.
 - **wrong-exception**: An exception is a new object of a class that inherits from `Exception`. Only checks make errors.
 - **catches-errors**: An error could stop this block in the middle of a change, so it changes nothing from outside. Return a result.

@@ -1,0 +1,15 @@
+@singleton
+class Log
+{
+    int64 lines
+
+    static Log& getInstance ()
+    {
+        return Log (0)
+    }
+
+    void add ()
+    {
+        this.lines += 1
+    }
+}

@@ -206,6 +206,7 @@ namespace levain
                     --depth;
                 }
                 else if (m_isCondition ||
+                         line.compare (first, 13, "changes only ") == 0 || // else it is a name
                          (CONTRACTS.count (word) != 0 && !(word == "invariant" && m_blocks == 1)))
                 {
                     ++depth;

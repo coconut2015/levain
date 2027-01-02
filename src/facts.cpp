@@ -1421,6 +1421,212 @@ namespace levain
                        : nullptr;
         }
 
+        std::vector<const Node*>
+        getOwnContracts (const Symbol* function)
+        {
+            std::vector<const Node*> contracts;
+            const Node* list = function->node->firstChild->next->next->next;
+            for (const Node* node = list->firstChild; node != nullptr; node = node->next)
+            {
+                contracts.push_back (node);
+            }
+            return contracts;
+        }
+
+        /** Only what two of them have both. */
+        Changes
+        limit (const Changes& changes, const Changes& allowed)
+        {
+            Changes both;
+            for (const auto& [variable, change] : changes)
+            {
+                auto found = allowed.find (variable);
+                if (found == allowed.end ())
+                {
+                    continue;
+                }
+                const Change& other = found->second;
+                if (change.isWhole || other.isWhole)
+                {
+                    both[variable] = change.isWhole ? other : change;
+                    continue;
+                }
+                Change part;
+                for (const auto& [field, extent] : change.fields)
+                {
+                    if (other.fields.count (field) != 0)
+                    {
+                        part.fields.emplace (field, extent);
+                    }
+                }
+                if (!part.fields.empty ())
+                {
+                    both[variable] = part;
+                }
+            }
+            return both;
+        }
+
+        /**
+         * What a 'changes only' allows a function, which has it itself or from a function that it
+         * replaces.
+         */
+        Changes
+        getAllowed (const Symbol* function, const Symbol* writer, const Node* contract)
+        {
+            Changes allowed;
+            for (const Node* place = contract->firstChild; place != nullptr; place = place->next)
+            {
+                if (place->kind == NodeKind::TypeName)
+                {
+                    for (const Symbol* singleton : function->singletons)
+                    {
+                        if (singleton->type == place->type)
+                        {
+                            allowed[singleton].isWhole = true;
+                            allowed[singleton].extent = Extent::Maximum;
+                        }
+                    }
+                    continue;
+                }
+                const bool isField = place->kind == NodeKind::Member;
+                const Symbol* named = isField ? place->firstChild->symbol : place->symbol;
+                auto found =
+                    std::find (writer->parameters.begin (), writer->parameters.end (), named);
+                const Symbol* parameter =
+                    function->parameters[std::size_t (found - writer->parameters.begin ())];
+                if (isField)
+                {
+                    const Symbol* field = parameter->type->symbol->findField (place->lexeme.text);
+                    allowed[parameter].fields[field] = Extent::Maximum;
+                    continue;
+                }
+                allowed[parameter].isWhole = true;
+                allowed[parameter].extent = Extent::Maximum;
+            }
+            return allowed;
+        }
+
+        /** A change that a limit does not allow. */
+        struct Excess
+        {
+            const Symbol* variable = nullptr;
+            const Symbol* field = nullptr; // or all of it
+        };
+
+        /** The first change that is not allowed, or one without a variable. */
+        Excess
+        findExcess (const Symbol* function, const Changes& changes, const Changes& allowed)
+        {
+            for (const Symbol* variable : getOuterVariables (function))
+            {
+                auto change = changes.find (variable);
+                auto limit = allowed.find (variable);
+                if (change == changes.end () || (limit != allowed.end () && limit->second.isWhole))
+                {
+                    continue;
+                }
+                if (change->second.isWhole)
+                {
+                    return {variable, nullptr};
+                }
+                for (const auto& [field, extent] : change->second.fields)
+                {
+                    (void)extent;
+                    if (limit == allowed.end () || limit->second.fields.count (field) == 0)
+                    {
+                        return {variable, field};
+                    }
+                }
+            }
+            return {};
+        }
+
+        std::string
+        describe (const Excess& excess)
+        {
+            const Symbol* variable = excess.variable;
+            if (variable->maker != nullptr)
+            {
+                return "the singleton '" + variable->type->name + "'";
+            }
+            if (excess.field != nullptr && excess.field == variable->type->symbol->linked)
+            {
+                return "what links of '" + variable->name + "' lead to";
+            }
+            return "'" + variable->name +
+                   (excess.field == nullptr ? "" : "." + excess.field->name) + "'";
+        }
+
+        /** The smallest piece of code that changes what is not allowed. */
+        const Node*
+        findExcessive (const Symbol* function, const Node* code, const Excess& excess)
+        {
+            for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+            {
+                Changes changes;
+                collectChanges (child, changes);
+                auto change = changes.find (excess.variable);
+                if (change != changes.end () &&
+                    (excess.field == nullptr ? change->second.isWhole
+                                             : change->second.fields.count (excess.field) != 0))
+                {
+                    return findExcessive (function, child, excess);
+                }
+            }
+            return code;
+        }
+
+        /** Compares what a function does with each 'changes only' that is about it. */
+        void
+        checkChanges (Program& program, const Symbol* function)
+        {
+            if (function->isAbstract || function->enclosing != nullptr)
+            {
+                return;
+            }
+            for (const Symbol* writer = function; writer != nullptr; writer = writer->overridden)
+            {
+                for (const Node* contract : getOwnContracts (writer))
+                {
+                    if (contract->kind != NodeKind::ChangesOnly)
+                    {
+                        continue;
+                    }
+                    Changes allowed = getAllowed (function, writer, contract);
+                    Changes changes;
+                    collectChanges (getBody (function), changes);
+                    const Instance* instance = contract->instance;
+                    const std::string name = instance == writer->node->instance
+                                                 ? writer->name
+                                                 : instance->source->name; // of an interface
+                    while (true)
+                    {
+                        const Excess excess = findExcess (function, changes, allowed);
+                        if (excess.variable == nullptr)
+                        {
+                            break;
+                        }
+                        program.diagnostics.push_back (
+                            diagnose (findExcessive (function, getBody (function), excess),
+                                      "not-allowed-change",
+                                      "this changes " + describe (excess) + ", and '" + name +
+                                          "' says '" + Program::getSourceLine (contract) + "'"));
+                        // look for the others too
+                        Change& next = allowed[excess.variable];
+                        if (excess.field == nullptr || excess.variable->maker != nullptr)
+                        {
+                            next.isWhole = true;
+                        }
+                        else
+                        {
+                            next.fields[excess.field] = Extent::Maximum;
+                        }
+                    }
+                }
+            }
+        }
+
         /**
          * What callers have to expect of a function that others can replace. Whoever does so can do
          * all that the parameters allow, and nobody knows them all.
@@ -1454,6 +1660,16 @@ namespace levain
                 if (function->changesSingletons && singleton->isMutable)
                 {
                     changes[singleton] = all;
+                }
+            }
+            for (const Symbol* writer = function; writer != nullptr; writer = writer->overridden)
+            {
+                for (const Node* contract : getOwnContracts (writer))
+                {
+                    if (contract->kind == NodeKind::ChangesOnly)
+                    {
+                        changes = limit (changes, getAllowed (function, writer, contract));
+                    }
                 }
             }
             facts.changes = changes;
@@ -1595,6 +1811,10 @@ namespace levain
                     isNew = true;
                 }
             }
+        }
+        for (const Symbol* function : program.functions)
+        {
+            checkChanges (program, function);
         }
     }
 

@@ -1,0 +1,22 @@
+import changing:Log
+
+/// A public contract only speaks of what others can see.
+public class Account
+{
+    public int64 balance
+    int64 count
+
+    public void pay (const int64 amount)
+        changes only this.balance, this.count
+    {
+        this.balance -= amount
+        this.count += 1
+    }
+
+    public void note ()
+        changes only this, Log
+    {
+        this.count += 1
+        Log.getInstance ().add ()
+    }
+}

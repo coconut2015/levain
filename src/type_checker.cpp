@@ -5395,6 +5395,10 @@ namespace levain
                     m_present = present;
                     m_inEnsures = false;
                 }
+                else if (node->kind == NodeKind::ChangesOnly)
+                {
+                    checkChanged (node);
+                }
                 else if (node->kind == NodeKind::ThrowsOnly)
                 {
                     for (Node* type = node->firstChild; type != nullptr; type = type->next)
@@ -5414,6 +5418,77 @@ namespace levain
                                                         limit != "errors" && limit != "waits"))
                     {
                         unsupported (node, "'never " + std::string (limit) + "'");
+                    }
+                }
+            }
+
+            /** Checks the places in a 'changes only', which all have to be able to change. */
+            void
+            checkChanged (Node* contract)
+            {
+                std::set<std::string> known;
+                for (Node* place = contract->firstChild; place != nullptr; place = place->next)
+                {
+                    const bool isField = place->kind == NodeKind::Member;
+                    Node* object = isField ? place->firstChild : place;
+                    std::string name (object->lexeme.text);
+                    std::string what =
+                        isField ? name + "." + std::string (place->lexeme.text) : name;
+                    if (place->kind == NodeKind::TypeName)
+                    {
+                        const Type* type = resolveType (place);
+                        place->type = type;
+                        if (!isSingletonType (type))
+                        {
+                            fail (place, "wrong-contract",
+                                  "'" + type->name +
+                                      "' is not a singleton; name a parameter, a field of one, or "
+                                      "a singleton");
+                        }
+                        name = type->name; // of a template, with its types
+                        const auto maker = type->symbol->members.find (std::string (INSTANCE_NAME));
+                        if (maker != type->symbol->members.end () &&
+                            maker->second->singleton != nullptr &&
+                            !maker->second->singleton->isMutable)
+                        {
+                            fail (place, "cannot-change",
+                                  "'" + name + "' cannot change, so leave it out");
+                        }
+                        what = name;
+                    }
+                    else
+                    {
+                        infer (place, nullptr);
+                        if (!object->symbol->isParameter)
+                        {
+                            fail (object, "wrong-contract",
+                                  "'" + name +
+                                      "' is not a parameter; name a parameter, a field of one, or "
+                                      "a singleton");
+                        }
+                        const Symbol* field =
+                            isField && object->type->is (TypeKind::Class)
+                                ? object->type->symbol->findField (place->lexeme.text)
+                                : nullptr;
+                        if (isField && field == nullptr)
+                        {
+                            fail (place, "wrong-contract",
+                                  "'" + what + "' is not a field, so name all of '" + name + "'");
+                        }
+                        if (!object->symbol->isMutable || (isField && !field->isMutable))
+                        {
+                            fail (place, "cannot-change",
+                                  "'" + (object->symbol->isMutable ? what : name) +
+                                      "' cannot change, so leave it out");
+                        }
+                    }
+                    const auto next = known.lower_bound (name + ".");
+                    const bool hasField = next != known.end () &&
+                                          next->compare (0, name.size () + 1, name + ".") == 0;
+                    if (known.count (name) != 0 || (!isField && hasField) ||
+                        !known.insert (what).second)
+                    {
+                        fail (place, "wrong-contract", "'" + what + "' is here twice");
                     }
                 }
             }

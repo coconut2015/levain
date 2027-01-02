@@ -67,6 +67,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   is in an `lv::Box`, and a parameter is a reference to the object itself.
 - **For a function that others can replace, only what is written counts.** Its facts say that it can do all that its
   parameters allow, and each body is compared with what the replaced ones say.
+- **`changes only` limits `Facts::changes`** of a function that others can replace (`updateVirtual`), and `checkChanges` in `src/facts.cpp` compares each body with it. So whatever a caller could see changing has to be in
+  these facts, or nobody may rely on it, as on what is behind a lock.
 - **A template is only checked with its types.** `Program::templates` has the ones without, whose nodes mean nothing
   yet. Each instance has nodes of its own, and is in `classes` or `functions` like all others.
 - **A lambda is a function of its own** (`Symbol::enclosing`), and what it uses are parameters that cannot change
