@@ -36,7 +36,7 @@ class Largest
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64 factor = 3
         const Table table = Table (count: 4, make: (const int64 i) => i * factor)
@@ -44,5 +44,6 @@ class Main
         print (table.values[3], table.sum, squares.values[3], squares.sum)
         const Largest<int64> largest = Largest<int64> (first: 3, second: 7, less: (const int64 a, const int64 b) => a < b)
         print (largest.value)
+        return 0
     }
 }

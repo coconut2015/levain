@@ -69,11 +69,12 @@ class Derived : Base
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Holder holder = Holder ()
         const Shelf shelf = Shelf (true)
         const Derived derived = Derived ()
         print (holder.x, holder.box.items.length, shelf.fixed[0], shelf.x, derived.getSize ())
+        return 0
     }
 }
