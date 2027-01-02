@@ -52,10 +52,11 @@ class City : Named
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const City city = City (String.concat ("Ro", "me"))
         const Named named = City ("Oslo")
         print (city.getName (), named.getName (), city.visits.length)
+        return 0
     }
 }
