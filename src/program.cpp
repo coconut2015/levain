@@ -939,6 +939,10 @@ namespace levain
         }
         if (value->kind == NodeKind::Call && value->symbol->kind == SymbolKind::Class)
         {
+            if (value->isWhole && value->declaredType != nullptr && isOwner (value->declaredType))
+            {
+                names.push_back (value->declaredType); // with all of its fields
+            }
             const Node* child = value->firstChild->next;
             for (const Symbol* field : value->symbol->fields)
             {

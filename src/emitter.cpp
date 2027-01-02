@@ -805,9 +805,7 @@ namespace levain
                     {
                         line ((function->overridden == nullptr ? "virtual " : "") +
                               getMethod (function, "") +
-                              (function->overridden != nullptr ? " override" : "") +
-                              // a constructor makes an object of the base class, for its fields
-                              (function->isAbstract ? " { std::abort (); }" : ";"));
+                              (function->overridden != nullptr ? " override" : "") + ";");
                     }
                 }
                 for (const auto& [other, function] : symbol->entries)
@@ -1155,13 +1153,16 @@ namespace levain
                     // C++ goes on in the class that the object really has
                     line ("return v_this." + nameOfMethod (function) + " (" + others + ");");
                     close ();
-                    if (function->isAbstract)
-                    {
-                        return;
-                    }
                     line ("");
                     line (getMethod (function, "S_" + getId (function->owner->name) + "::"));
                     open ();
+                    if (function->isAbstract)
+                    {
+                        // a constructor makes an object of the base class, but only for its fields
+                        line ("std::abort ();");
+                        close ();
+                        return;
+                    }
                     line (std::string (function->parameters[0]->isMutable ? "" : "const ") + "S_" +
                           getId (function->owner->name) + "& v_this = *this;");
                     line ("(void)v_this;");
@@ -3103,9 +3104,15 @@ namespace levain
                     return checks.empty () ? name : "(" + checks + ", " + name + ")";
                 }
                 name = node->present ? "(*" + name + ")" : name;
-                return node->isLastUse || (node->isMovedOut && !isPlain (node->type))
-                           ? "std::move (" + name + ")"
-                           : name;
+                return node->isLastUse ? "std::move (" + name + ")" : movedOut (node, name);
+            }
+
+            /** What a constructor has for a field goes into the object, without a copy. */
+            static std::string
+            movedOut (const Node* node, const std::string& name)
+            {
+                return node->isMovedOut && !isPlain (node->type) ? "std::move (" + name + ")"
+                                                                 : name;
             }
 
             std::string
@@ -3164,8 +3171,8 @@ namespace levain
                 std::string object = value (node->firstChild);
                 if (node->firstChild->type->is (TypeKind::Class))
                 {
-                    return objectOf (node->firstChild, object) + ".f_" +
-                           std::string (node->lexeme.text);
+                    return movedOut (node, objectOf (node->firstChild, object) + ".f_" +
+                                               std::string (node->lexeme.text));
                 }
                 const Type* type = node->firstChild->type;
                 if (type->is (TypeKind::Enum))

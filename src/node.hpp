@@ -139,7 +139,11 @@ namespace levain
         bool isConst = false;
         /** Whether there are parentheses around an expression. */
         bool isInParentheses = false;
-        /** The type of the variable of a 'for', 'forall' or 'exists'. */
+        /**
+         * The type of the variable of a 'for', 'forall' or 'exists'. Also the base class of a
+         * class, and for the whole object of a constructor (isWhole) the name of the part of it
+         * that the base class has made.
+         */
         Node* declaredType = nullptr;
 
         // set for the code of a template with its types

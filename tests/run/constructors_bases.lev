@@ -1,0 +1,185 @@
+// What the part of a base class has goes into the whole object, and is not copied or released twice.
+import system:Exception
+import system:Releasable
+
+class Shape : Releasable
+{
+    const String name
+    int64[] sizes
+    const Handle handle
+    const Point? corner
+
+    virtual Point getPoint () const = 0
+        never throws
+
+    virtual Point[] getPoints () const = 0
+        never throws
+
+    Shape (const String name, const int64 count)
+    {
+        this.name = String.concat (name, "!")
+        this.handle = Handle (count)
+        this.corner = Point (x: count)
+        this.sizes = [1]
+        this.sizes.append (count)
+    }
+}
+
+class Square : Shape
+{
+    const int64 side
+
+    Square (const int64 side) : Shape (name: "square", count: side)
+    {
+        this.side = side
+        print (this.name, this.sizes.length)
+        this.sizes.append (3)
+    }
+
+    override Point getPoint () const
+        never throws
+    {
+        return Point (x: this.side)
+    }
+
+    override Point[] getPoints () const
+        never throws
+    {
+        return [Point (x: this.side)]
+    }
+}
+
+class Point
+{
+    const int64 x
+}
+
+class Handle : Releasable
+{
+    const int64 id
+    bool isOpen
+
+    Handle (const int64 id)
+    {
+        this.id = id
+        this.isOpen = true
+    }
+
+    @overrides
+    const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    @overrides
+    void release ()
+    {
+        if (this.isOpen)
+        {
+            print ("release", this.id)
+            this.isOpen = false
+        }
+    }
+}
+
+/// It is released by itself if a class that inherits from it cannot be finished.
+class Resource : Releasable
+{
+    const String name
+    bool isOpen
+
+    Resource (const int64 number)
+        ensures not this.isReleased ()
+    {
+        this.name = String.concat ("resource", String.concat ("-", number == 1 ? "one" : "other"))
+        this.isOpen = true
+    }
+
+    virtual const int64 getSize () const
+        never throws
+    {
+        return 0
+    }
+
+    @overrides
+    const bool isReleased () const
+        never throws
+    {
+        return not this.isOpen
+    }
+
+    @overrides
+    virtual void release ()
+    {
+        if (this.isOpen)
+        {
+            print ("release", this.name)
+            this.isOpen = false
+        }
+    }
+}
+
+class SmallException : Exception
+{
+}
+
+class File : Resource
+{
+    const int64[] bytes
+
+    File (const int64 number, const int64 size) : Resource (number)
+    {
+        if (size < 0)
+        {
+            throw SmallException (message: "too small")
+        }
+        this.bytes = array (size, 0)
+        print ("made", this.name, this.isOpen)
+    }
+
+    override const int64 getSize () const
+        never throws
+    {
+        return this.bytes.length
+    }
+
+    override void release ()
+    {
+        if (this.isOpen)
+        {
+            print ("release the file", this.name)
+            this.isOpen = false
+        }
+    }
+}
+
+class Main
+{
+    static void useFile (const int64 number, const int64 size)
+    {
+        const File file = File (number: number, size: size)
+        print (file.name, file.getSize ())
+    }
+
+    static void main ()
+    {
+        const Square square = Square (5)
+        const Point point = copy (square.getPoint ())
+        const Point[] points = copy (square.getPoints ())
+        print (square.name, square.sizes[1], square.sizes[2], point.x, points[0].x)
+        const Point? corner = copy (square.corner)
+        if (corner != null)
+        {
+            print (corner.x)
+        }
+        Main.useFile (number: 1, size: 3)
+        try
+        {
+            Main.useFile (number: 2, size: -1)
+        }
+        catch (const SmallException exception)
+        {
+            print (exception.getMessage ())
+        }
+    }
+}

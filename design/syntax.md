@@ -566,7 +566,7 @@ So the base class sets its own fields, also those that are private in another mo
 - After that, `this` is an ordinary object, and fields without `const` can change. Before that, they can only be read.
 - A constructor has no `return`.
 - If a base class has a constructor, each class that inherits from it has one.
-- Not built: constructors of exceptions, of singletons and of classes that have a field with `&`.
+- Not built: constructors of exceptions, of singletons of classes that have a field with `&`, and where releasing the class or its base class needs a function without a body.
 
 ### Releasing
 

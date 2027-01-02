@@ -92,7 +92,8 @@ A class can have one constructor. It has the name of the class, and no type in f
 - If it throws an exception, the fields that have a value already are released if they have to be.
 - There is no ``return`` in it.
 - If a class has a constructor, there is no other way to make its objects. Other ways get names, as ``static`` functions that call it.
-- Exceptions, singletons and classes with a field with ``&`` cannot have one yet.
+- Exceptions, singletons and classes with a field with ``&`` cannot have one yet. Neither can a class if releasing it, or its base class, needs a
+  function without a body.
 
 A class with a base class makes that part first, with its constructor or with all of its fields:
 
