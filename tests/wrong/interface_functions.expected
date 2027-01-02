@@ -1,12 +1,12 @@
-interface_functions.lev:22:14: error: 'Missing' has no function 'void click (const int64 x, const int64 y)', as in 'Clickable'
-interface_functions.lev:22:14: error: 'Missing' has no function 'const String getTooltip () const', as in 'Clickable'
-interface_functions.lev:37:44: error: this has to be 'const int64 y', as in 'Clickable.click'
-interface_functions.lev:43:18: error: 'Clickable.getTooltip' has 'const' after the ')', so this too
-interface_functions.lev:56:10: error: 'Clickable.click' has 2 parameters, and 'Results' has this interface
-interface_functions.lev:62:17: error: 'Clickable.getTooltip' returns 'const String', and 'Results' has this interface
-interface_functions.lev:76:9: error: this has to do whatever 'Ordered.getRank' does, so it cannot require anything else
-interface_functions.lev:88:13: error: 'Maker.make' returns an object of a class with the interface 'Ordered', and 'NoOrder' has this interface
-interface_functions.lev:101:17: error: 'Ordered.getRank' is no template, so this cannot be one
-interface_functions.lev:116:14: error: 'Ordered.getRank' requires something, and 'Base.getRank' does not say that
-interface_functions.lev:126:26: error: 'Ordered.getRank' requires something, and 'Base.getRank' does not say that
-interface_functions.lev:139:14: error: 'Positive.getRank' has a contract, and 'Base.getRank' knows nothing about it, so 'Unknowing' has to replace it, or 'Base' has to have the interface
+interface_functions.lev:22:14: error: 'Missing' has no function 'void click (const int64 x, const int64 y)', as in 'Clickable' [wrong-override]
+interface_functions.lev:22:14: error: 'Missing' has no function 'const String getTooltip () const', as in 'Clickable' [wrong-override]
+interface_functions.lev:37:44: error: this has to be 'const int64 y', as in 'Clickable.click' [wrong-override]
+interface_functions.lev:43:18: error: 'Clickable.getTooltip' has 'const' after the ')', so this too [missing-const]
+interface_functions.lev:56:10: error: 'Clickable.click' has 2 parameters, and 'Results' has this interface [wrong-override]
+interface_functions.lev:62:17: error: 'Clickable.getTooltip' returns 'const String', and 'Results' has this interface [wrong-override]
+interface_functions.lev:76:9: error: this has to do whatever 'Ordered.getRank' does, so it cannot require anything else [wrong-override]
+interface_functions.lev:88:13: error: 'Maker.make' returns an object of a class with the interface 'Ordered', and 'NoOrder' has this interface [wrong-interface]
+interface_functions.lev:101:17: error: 'Ordered.getRank' is no template, so this cannot be one [wrong-override]
+interface_functions.lev:116:14: error: 'Ordered.getRank' requires something, and 'Base.getRank' does not say that [wrong-override]
+interface_functions.lev:126:26: error: 'Ordered.getRank' requires something, and 'Base.getRank' does not say that [wrong-override]
+interface_functions.lev:139:14: error: 'Positive.getRank' has a contract, and 'Base.getRank' knows nothing about it, so 'Unknowing' has to replace it, or 'Base' has to have the interface [wrong-override]

@@ -1,1 +1,1 @@
-fixed_array_objects.lev:14:43: error: an array with a fixed length for objects that others inherit from is not supported yet
+fixed_array_objects.lev:14:43: error: an array with a fixed length for objects that others inherit from is not supported yet [not-supported]

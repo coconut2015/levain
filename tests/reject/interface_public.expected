@@ -1,1 +1,1 @@
-interface_public.lev:4:24: error: a function of an interface belongs to an object, and all of them are as public as the interface, so nothing stands before its result
+interface_public.lev:4:24: error: a function of an interface belongs to an object, and all of them are as public as the interface, so nothing stands before its result [wrong-syntax]

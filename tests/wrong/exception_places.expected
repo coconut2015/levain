@@ -1,4 +1,4 @@
-exception_places.lev:15:18: error: 'BankException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one
-exception_places.lev:20:12: error: 'BankException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one
-exception_places.lev:25:25: error: 'BankException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one
-exception_places.lev:30:32: error: 'BankException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one
+exception_places.lev:15:18: error: 'BankException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one [wrong-exception]
+exception_places.lev:20:12: error: 'BankException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one [wrong-exception]
+exception_places.lev:25:25: error: 'BankException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one [wrong-exception]
+exception_places.lev:30:32: error: 'BankException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one [wrong-exception]

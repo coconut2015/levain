@@ -28,7 +28,8 @@ With a compiler, ask it. That is shorter than reading the files, and includes wh
 
 1. Write the signature with its contract: `requires`, `ensures`, `throws only`.
 2. Write the body.
-3. `levain check`. Fix the first message first, since others can follow from it. Most say how to write it.
+3. `levain check`. Fix the first message first, since others can follow from it. Most say how to write it, and `levain guide missing-const` explains
+   the name at the end of one.
 4. Look at what is not proved. [contracts](guide/contracts.md) says what to do. It is checked at run time, so it is no mistake.
 5. Write a test for what no proof covers, and run `levain test`. With tasks, run `levain test --schedules 100`.
 

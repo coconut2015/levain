@@ -1,2 +1,2 @@
-tasks_types.lev:6:11: error: a 'Task' is only the type of a variable that 'start' sets, in a 'tasks' block
-tasks_types.lev:7:11: error: a 'Task' is only the type of a variable that 'start' sets, in a 'tasks' block
+tasks_types.lev:6:11: error: a 'Task' is only the type of a variable that 'start' sets, in a 'tasks' block [wrong-task]
+tasks_types.lev:7:11: error: a 'Task' is only the type of a variable that 'start' sets, in a 'tasks' block [wrong-task]

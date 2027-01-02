@@ -1,1 +1,1 @@
-exception_get_name.lev:5:25: error: 'NoMoneyException' inherits 'getName' from 'system:Exception', so this needs another name
+exception_get_name.lev:5:25: error: 'NoMoneyException' inherits 'getName' from 'system:Exception', so this needs another name [wrong-override]

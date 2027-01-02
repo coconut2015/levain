@@ -1,1 +1,1 @@
-interface_no_alloc.lev:4:6: error: in an interface, write 'never allocates' below the function in place of '@noAlloc'
+interface_no_alloc.lev:4:6: error: in an interface, write 'never allocates' below the function in place of '@noAlloc' [wrong-syntax]

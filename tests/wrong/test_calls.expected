@@ -1,2 +1,2 @@
-test_calls.lev:13:15: error: 'Tests.test' is a test, and only 'levain test' calls those
-test_calls.lev:18:15: error: 'Tests.test' is a test, and only 'levain test' calls those
+test_calls.lev:13:15: error: 'Tests.test' is a test, and only 'levain test' calls those [wrong-test]
+test_calls.lev:18:15: error: 'Tests.test' is a test, and only 'levain test' calls those [wrong-test]

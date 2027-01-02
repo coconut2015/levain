@@ -1,1 +1,1 @@
-condition_without_parentheses.lev:5:12: error: unexpected 'a', expecting '('; what is tested or gone through is in parentheses
+condition_without_parentheses.lev:5:12: error: unexpected 'a', expecting '('; what is tested or gone through is in parentheses [wrong-syntax]

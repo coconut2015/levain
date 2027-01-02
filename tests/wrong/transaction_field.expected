@@ -1,1 +1,1 @@
-transaction_field.lev:5:11: error: a 'Transaction' belongs to its block, so it is only read and given to functions as a 'const' argument
+transaction_field.lev:5:11: error: a 'Transaction' belongs to its block, so it is only read and given to functions as a 'const' argument [wrong-transaction]

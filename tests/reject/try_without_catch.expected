@@ -1,1 +1,1 @@
-try_without_catch.lev:5:9: error: this 'try' block has no 'catch' or 'finally'
+try_without_catch.lev:5:9: error: this 'try' block has no 'catch' or 'finally' [wrong-syntax]

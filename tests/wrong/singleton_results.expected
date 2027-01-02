@@ -1,3 +1,3 @@
-singleton_results.lev:12:12: error: 'Log' is a singleton, so nobody can return a new one; use 'Log.getInstance ()'
-singleton_results.lev:27:5: error: 'Log' is a singleton, so nobody can return a new one; use 'Log.getInstance ()'
-singleton_results.lev:32:37: error: 'Log' is a singleton, and this would hold a second one; use 'Log.getInstance ()' where you need it
+singleton_results.lev:12:12: error: 'Log' is a singleton, so nobody can return a new one; use 'Log.getInstance ()' [wrong-singleton]
+singleton_results.lev:27:5: error: 'Log' is a singleton, so nobody can return a new one; use 'Log.getInstance ()' [wrong-singleton]
+singleton_results.lev:32:37: error: 'Log' is a singleton, and this would hold a second one; use 'Log.getInstance ()' where you need it [wrong-singleton]

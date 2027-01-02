@@ -1,13 +1,13 @@
-array_sort.lev:7:9: error: 'fixed' cannot change, since it is 'const'
-array_sort.lev:9:16: error: 'less' has to be 'const bool (const int64, const int64)', and this lambda is 'const bool (const int32, const int32)'
-array_sort.lev:10:16: error: 'less' has to be 'const bool (const int64, const int64)', and this lambda is 'const bool (const int64)'
-array_sort.lev:11:16: error: 'sort' takes 1 argument, not 0
-array_sort.lev:12:22: error: expected the argument 'less' here
-array_sort.lev:13:22: error: 'less' is a function, so this has to be a lambda, as in '(const int64 a) => a + 1'
-array_sort.lev:14:9: error: a lambda of this call uses 'values', so 'system:Arrays.removeIf' cannot change it
-array_sort.lev:16:14: error: the length of int64[2] never changes
-array_sort.lev:17:37: error: expected int64, but this is String
-array_sort.lev:18:10: error: this cannot change
-array_sort.lev:19:38: error: expected int64, but this is nothing
-array_sort.lev:19:21: error: there is already something named 'nothing'; choose another name
-array_sort.lev:21:14: error: 'String' has no function named 'sort'
+array_sort.lev:7:9: error: 'fixed' cannot change, since it is 'const' [cannot-change]
+array_sort.lev:9:16: error: 'less' has to be 'const bool (const int64, const int64)', and this lambda is 'const bool (const int32, const int32)' [wrong-lambda]
+array_sort.lev:10:16: error: 'less' has to be 'const bool (const int64, const int64)', and this lambda is 'const bool (const int64)' [wrong-lambda]
+array_sort.lev:11:16: error: 'sort' takes 1 argument, not 0 [wrong-arguments]
+array_sort.lev:12:22: error: expected the argument 'less' here [wrong-arguments]
+array_sort.lev:13:22: error: 'less' is a function, so this has to be a lambda, as in '(const int64 a) => a + 1' [wrong-lambda]
+array_sort.lev:14:9: error: a lambda of this call uses 'values', so 'system:Arrays.removeIf' cannot change it [still-used]
+array_sort.lev:16:14: error: the length of int64[2] never changes [cannot-change]
+array_sort.lev:17:37: error: expected int64, but this is String [wrong-type]
+array_sort.lev:18:10: error: this cannot change [cannot-change]
+array_sort.lev:19:38: error: expected int64, but this is nothing [wrong-type]
+array_sort.lev:19:21: error: there is already something named 'nothing'; choose another name [name-taken]
+array_sort.lev:21:14: error: 'String' has no function named 'sort' [unknown-name]

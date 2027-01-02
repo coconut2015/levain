@@ -1,1 +1,1 @@
-context_referred.lev:11:18: error: a 'Context' in an array, a '?', a task or another 'Context', and a reference to one is not supported yet
+context_referred.lev:11:18: error: a 'Context' in an array, a '?', a task or another 'Context', and a reference to one is not supported yet [not-supported]

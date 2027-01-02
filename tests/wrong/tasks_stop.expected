@@ -1,8 +1,8 @@
-tasks_stop.lev:36:24: error: 'one.stop ()' is above already, so nobody can ask for the result or stop it again
-tasks_stop.lev:39:17: error: 'two.get ()' is above already, so the task has ended and cannot be stopped
-tasks_stop.lev:42:19: error: 'three.stop ()' is above already, so nobody can ask for the result or stop it again
-tasks_stop.lev:53:21: error: each task has one 'get ()' or 'stop ()', and the next round of this loop would need another one for 'one'
-tasks_stop.lev:66:20: error: 'counter.count' cannot be used here, since the task 'one' can change it until its end
-tasks_stop.lev:86:20: error: 'counter.count' cannot be used here, since the task 'one' can change it until its end
-tasks_stop.lev:96:50: error: 'Counter.add' can throw, and nobody would get that exception if the block ends without a 'get ()'; call 'one.get ()' on each way through the block
-tasks_stop.lev:117:24: error: 'counter.count' cannot be used here, since the task 'one' can change it until its end
+tasks_stop.lev:36:24: error: 'one.stop ()' is above already, so nobody can ask for the result or stop it again [wrong-task]
+tasks_stop.lev:39:17: error: 'two.get ()' is above already, so the task has ended and cannot be stopped [wrong-task]
+tasks_stop.lev:42:19: error: 'three.stop ()' is above already, so nobody can ask for the result or stop it again [wrong-task]
+tasks_stop.lev:53:21: error: each task has one 'get ()' or 'stop ()', and the next round of this loop would need another one for 'one' [wrong-task]
+tasks_stop.lev:66:20: error: 'counter.count' cannot be used here, since the task 'one' can change it until its end [still-used]
+tasks_stop.lev:86:20: error: 'counter.count' cannot be used here, since the task 'one' can change it until its end [still-used]
+tasks_stop.lev:96:50: error: 'Counter.add' can throw, and nobody would get that exception if the block ends without a 'get ()'; call 'one.get ()' on each way through the block [lost-exception]
+tasks_stop.lev:117:24: error: 'counter.count' cannot be used here, since the task 'one' can change it until its end [still-used]

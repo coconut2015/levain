@@ -1,1 +1,1 @@
-old_variable.lev:5:9: error: there is no 'let'; a variable has its type in front, as in 'const int64 count = 1'
+old_variable.lev:5:9: error: there is no 'let'; a variable has its type in front, as in 'const int64 count = 1' [wrong-word]

@@ -1,5 +1,5 @@
-tests.lev:2:2: error: a test is a 'static' function
-tests.lev:9:6: error: a test is a 'static' function
-tests.lev:14:12: error: a test can have 'errors: true', 'errors: IndexError', 'throws: SomeException', 'limit: 10s' and 'skip: "the reason"'
-tests.lev:19:12: error: a test can have 'errors: true', 'errors: IndexError', 'throws: SomeException', 'limit: 10s' and 'skip: "the reason"'
-tests.lev:25:6: error: this is a test already
+tests.lev:2:2: error: a test is a 'static' function [wrong-test]
+tests.lev:9:6: error: a test is a 'static' function [wrong-test]
+tests.lev:14:12: error: a test can have 'errors: true', 'errors: IndexError', 'throws: SomeException', 'limit: 10s' and 'skip: "the reason"' [wrong-test]
+tests.lev:19:12: error: a test can have 'errors: true', 'errors: IndexError', 'throws: SomeException', 'limit: 10s' and 'skip: "the reason"' [wrong-test]
+tests.lev:25:6: error: this is a test already [name-taken]

@@ -1,1 +1,1 @@
-statement_in_lambda.lev:5:41: error: unexpected '=', expecting ')' or ','; an assignment is a statement and has no value
+statement_in_lambda.lev:5:41: error: unexpected '=', expecting ')' or ','; an assignment is a statement and has no value [wrong-syntax]

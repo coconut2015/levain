@@ -1,1 +1,1 @@
-message_queues_transaction.lev:10:39: error: 'system:MessageQueue<String>.receive' can change what tasks share, such as a 'SharedContext' or a 'MessageQueue', and a 'transaction' only reads what is outside, since nobody would undo it after a failure
+message_queues_transaction.lev:10:39: error: 'system:MessageQueue<String>.receive' can change what tasks share, such as a 'SharedContext' or a 'MessageQueue', and a 'transaction' only reads what is outside, since nobody would undo it after a failure [wrong-transaction]

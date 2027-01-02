@@ -162,26 +162,27 @@ namespace levain
                 }
                 catch (const toml::parse_error& error)
                 {
-                    report (error.source ().begin, std::string (error.description ()));
+                    report (error.source ().begin, "wrong-module",
+                            std::string (error.description ()));
                     return m_module;
                 }
                 readText (table, "name", m_module.name);
                 if (!m_module.name.empty () && !isVariableName (m_module.name))
                 {
-                    report (table.get ("name")->source ().begin,
+                    report (table.get ("name")->source ().begin, "wrong-module",
                             "'" + m_module.name +
                                 "' is not a name of a module; write it like a variable, as in "
                                 "'transferLimits'");
                 }
                 if (m_module.name == SYSTEM_MODULE)
                 {
-                    report (table.get ("name")->source ().begin,
+                    report (table.get ("name")->source ().begin, "wrong-module",
                             "'system' is the module that belongs to Levain; choose another name");
                 }
                 readText (table, "version", m_module.version);
                 if (!m_module.version.empty () && !isVersion (m_module.version))
                 {
-                    report (table.get ("version")->source ().begin,
+                    report (table.get ("version")->source ().begin, "wrong-module",
                             "a version is three numbers, as in \"0.3.0\"");
                 }
                 readDirectories (table, "source", "src", m_module.source);
@@ -200,7 +201,8 @@ namespace levain
                     else if (name != "name" && name != "version" && name != "source" &&
                              name != "test")
                     {
-                        report (key.source ().begin, "a module file has no '" + name + "'");
+                        report (key.source ().begin, "wrong-module",
+                                "a module file has no '" + name + "'");
                     }
                 }
                 for (const Dependency& dependency : m_module.testDependencies)
@@ -231,11 +233,12 @@ namespace levain
             std::map<std::string, std::string> m_directories; // and which list each is in
 
             void
-            report (const toml::source_position& place, const std::string& message)
+            report (const toml::source_position& place, const char* name,
+                    const std::string& message)
             {
-                m_diagnostics.push_back (Diagnostic{m_file.string (),
-                                                    std::max (1, int (place.line)),
-                                                    std::max (1, int (place.column)), message});
+                m_diagnostics.push_back (
+                    Diagnostic{m_file.string (), std::max (1, int (place.line)),
+                               std::max (1, int (place.column)), name, message});
             }
 
             void
@@ -244,20 +247,21 @@ namespace levain
                 const toml::node* node = table.get (key);
                 if (node == nullptr)
                 {
-                    report ({}, std::string ("the module needs a '") + key + "'");
+                    report ({}, "wrong-module", std::string ("the module needs a '") + key + "'");
                 }
                 else if (const toml::value<std::string>* text = node->as_string ())
                 {
                     result = text->get ();
                     if (result.empty ())
                     {
-                        report (node->source ().begin,
+                        report (node->source ().begin, "wrong-module",
                                 std::string ("'") + key + "' cannot be empty");
                     }
                 }
                 else
                 {
-                    report (node->source ().begin, std::string ("'") + key + "' is a text");
+                    report (node->source ().begin, "wrong-module",
+                            std::string ("'") + key + "' is a text");
                 }
             }
 
@@ -268,7 +272,7 @@ namespace levain
                 const toml::table* table = node.as_table ();
                 if (table == nullptr)
                 {
-                    report (node.source ().begin,
+                    report (node.source ().begin, "wrong-module",
                             "'" + section + "' is a section, as in [" + section + "]");
                     return;
                 }
@@ -293,18 +297,19 @@ namespace levain
                         std::string word (key.str ());
                         if (word == "library")
                         {
-                            report (key.source ().begin,
+                            report (key.source ().begin, "wrong-module",
                                     "a dependency with 'library' is not supported yet");
                             return;
                         }
                         if (TEXTS.count (word) == 0)
                         {
-                            report (key.source ().begin, "a dependency has no '" + word + "'");
+                            report (key.source ().begin, "wrong-module",
+                                    "a dependency has no '" + word + "'");
                             return;
                         }
                         if (!value.is_string ())
                         {
-                            report (value.source ().begin,
+                            report (value.source ().begin, "wrong-module",
                                     "write '" + word + "' as a text in quotes");
                             return;
                         }
@@ -316,13 +321,14 @@ namespace levain
                 bool hasPath = texts.count ("path") != 0;
                 if (!isInGit && !hasPath)
                 {
-                    report (place, "write where '" + name + "' is, as in " + name +
-                                       " = { path = \"../" + name + "\" }");
+                    report (place, "wrong-module",
+                            "write where '" + name + "' is, as in " + name + " = { path = \"../" +
+                                name + "\" }");
                     return;
                 }
                 fs::path directory (hasPath ? texts["path"] : "");
                 Diagnostic message{m_file.string (), std::max (1, int (place.line)),
-                                   std::max (1, int (place.column)), ""};
+                                   std::max (1, int (place.column)), "wrong-module", ""};
                 if (isInGit)
                 {
                     if (checkGit (name, place, texts, places))
@@ -337,14 +343,14 @@ namespace levain
                 {
                     if (texts.count (word) != 0)
                     {
-                        report (places[word],
+                        report (places[word], "wrong-module",
                                 std::string ("only a dependency with 'git' has a '") + word + "'");
                         return;
                     }
                 }
                 if (directory.empty () || directory.is_absolute ())
                 {
-                    report (places["path"],
+                    report (places["path"], "wrong-module",
                             "the path of a dependency starts at this file, as in \"../" + name +
                                 "\"");
                     return;
@@ -360,39 +366,43 @@ namespace levain
             {
                 if (!isGitUrl (texts.at ("git")))
                 {
-                    report (places["git"], "this is not an address for Git, such as "
-                                           "\"https://example.com/" +
-                                               name + "\"");
+                    report (places["git"], "wrong-module",
+                            "this is not an address for Git, such as "
+                            "\"https://example.com/" +
+                                name + "\"");
                     return false;
                 }
                 for (const char* word : {"commit", "hash"})
                 {
                     if (texts.count (word) == 0)
                     {
-                        report (place, "'" + name + "' needs a '" + word +
-                                           "', so that it is the same next year; 'levain add' "
-                                           "writes it");
+                        report (place, "wrong-module",
+                                "'" + name + "' needs a '" + word +
+                                    "', so that it is the same next year; 'levain add' "
+                                    "writes it");
                         return false;
                     }
                 }
                 if (!isCommit (texts.at ("commit")))
                 {
-                    report (places["commit"], "write all 40 digits of the commit; a branch or a "
-                                              "tag can become another one");
+                    report (places["commit"], "wrong-module",
+                            "write all 40 digits of the commit; a branch or a "
+                            "tag can become another one");
                     return false;
                 }
                 if (!isFilesHash (texts.at ("hash")))
                 {
-                    report (places["hash"],
+                    report (places["hash"], "wrong-module",
                             "a hash is \"sha256:\" and 64 digits; 'levain add' writes it");
                     return false;
                 }
                 auto path = texts.find ("path");
                 if (path != texts.end () && !isInRepository (path->second))
                 {
-                    report (places["path"], "with 'git', this is a directory of the repository, "
-                                            "as in \"modules/" +
-                                                name + "\"");
+                    report (places["path"], "wrong-module",
+                            "with 'git', this is a directory of the repository, "
+                            "as in \"modules/" +
+                                name + "\"");
                     return false;
                 }
                 return true;
@@ -415,14 +425,15 @@ namespace levain
                 const toml::array* list = node->as_array ();
                 if (list == nullptr)
                 {
-                    report (node->source ().begin, std::string ("'") + key +
-                                                       "' is a list of directories, as in [\"" +
-                                                       fallback + "\"]");
+                    report (node->source ().begin, "wrong-module",
+                            std::string ("'") + key + "' is a list of directories, as in [\"" +
+                                fallback + "\"]");
                     return;
                 }
                 if (list->empty () && std::string_view (key) == "source")
                 {
-                    report (node->source ().begin, "a module needs a directory with its source");
+                    report (node->source ().begin, "wrong-module",
+                            "a module needs a directory with its source");
                 }
                 for (const toml::node& item : *list)
                 {
@@ -432,7 +443,7 @@ namespace levain
                     }
                     else
                     {
-                        report (item.source ().begin, "a directory is a text");
+                        report (item.source ().begin, "wrong-module", "a directory is a text");
                     }
                 }
             }
@@ -442,7 +453,7 @@ namespace levain
             reportDirectory (std::string_view key, const toml::source_position& place,
                              const std::string& message)
             {
-                report (place, message);
+                report (place, "wrong-module", message);
                 if (key == "test")
                 {
                     m_module.testMistakes.push_back (m_diagnostics.back ());
@@ -465,9 +476,10 @@ namespace levain
                 }
                 if (!isInside || normal != text)
                 {
-                    report (place, "'" + text +
-                                       "' is not a directory below this file; write it as in "
-                                       "\"src\" or \"generated/src\"");
+                    report (place, "wrong-module",
+                            "'" + text +
+                                "' is not a directory below this file; write it as in "
+                                "\"src\" or \"generated/src\"");
                     return;
                 }
                 if (!fs::is_directory (m_module.directory / path))
@@ -492,9 +504,10 @@ namespace levain
                 {
                     if (isBelow (path, other) || isBelow (other, path))
                     {
-                        report (place, "'" + text + "' and '" + other +
-                                           "' have files in common, and each file is only in "
-                                           "one directory of a module");
+                        report (place, "wrong-module",
+                                "'" + text + "' and '" + other +
+                                    "' have files in common, and each file is only in "
+                                    "one directory of a module");
                         return;
                     }
                 }
@@ -543,9 +556,9 @@ namespace levain
             std::map<std::string, SourceFile> m_names;
 
             void
-            report (const fs::path& path, const std::string& message)
+            report (const fs::path& path, const char* name, const std::string& message)
             {
-                m_diagnostics.push_back (Diagnostic{path.string (), 1, 1, message});
+                m_diagnostics.push_back (Diagnostic{path.string (), 1, 1, name, message});
             }
 
             /** Looks into a directory. Returns whether there is source below it. */
@@ -568,13 +581,13 @@ namespace levain
                     }
                     if (name == MODULE_FILE)
                     {
-                        report (entry.path (), "this module is inside the source of '" +
-                                                   m_module.name +
-                                                   "', and a file belongs to only one module");
+                        report (entry.path (), "wrong-module",
+                                "this module is inside the source of '" + m_module.name +
+                                    "', and a file belongs to only one module");
                     }
                     else if (entry.is_symlink ())
                     {
-                        report (entry.path (),
+                        report (entry.path (), "wrong-module",
                                 "this is a link, and a file is only at one place in a module");
                     }
                     else if (entry.is_directory ())
@@ -594,7 +607,7 @@ namespace levain
                         }
                         else
                         {
-                            report (entry.path (), "this is not a file");
+                            report (entry.path (), "wrong-module", "this is not a file");
                         }
                     }
                 }
@@ -606,9 +619,10 @@ namespace levain
             {
                 if (!isVariableName (name))
                 {
-                    report (path, "'" + name +
-                                      "' is a part of names, so write it like a variable, as in "
-                                      "'transferLimits'");
+                    report (path, "wrong-module",
+                            "'" + name +
+                                "' is a part of names, so write it like a variable, as in "
+                                "'transferLimits'");
                     return;
                 }
                 // the same directory can be in several source directories
@@ -621,7 +635,8 @@ namespace levain
                 std::string name = path.stem ().string ();
                 if (!isClassName (name))
                 {
-                    report (path, "a file has the name of its class, as in 'Account.lev'");
+                    report (path, "wrong-module",
+                            "a file has the name of its class, as in 'Account.lev'");
                     return;
                 }
                 SourceFile file{path, prefix + name, m_isTest};
@@ -640,7 +655,7 @@ namespace levain
                 {
                     return true;
                 }
-                report (file.path,
+                report (file.path, "wrong-module",
                         other.name == file.name
                             ? "'" + file.name + "' is also in " + other.path.string ()
                             : "'" + file.name + "' and '" + other.name +
@@ -734,7 +749,7 @@ namespace levain
                     if (!isNew)
                     {
                         const std::string& name = m_names[other->second];
-                        report (Diagnostic{file.string (), 1, 1, ""},
+                        report (Diagnostic{file.string (), 1, 1, "", ""}, "wrong-module",
                                 "there is another module named '" + name + "' in " +
                                     shorten (other->second).string () +
                                     (name == module.name
@@ -764,8 +779,9 @@ namespace levain
             std::vector<fs::path> m_way; // from the first module to the one that is read now
 
             void
-            report (Diagnostic place, const std::string& message)
+            report (Diagnostic place, const char* name, const std::string& message)
             {
+                place.name = name;
                 place.message = message;
                 m_diagnostics.push_back (std::move (place));
             }
@@ -809,22 +825,24 @@ namespace levain
                     }
                     catch (const std::exception& error)
                     {
-                        report (dependency.place, "cannot get '" + dependency.name + "' from " +
-                                                      dependency.git->url + ": " + error.what ());
+                        report (dependency.place, "wrong-module",
+                                "cannot get '" + dependency.name + "' from " + dependency.git->url +
+                                    ": " + error.what ());
                         return;
                     }
                 }
                 fs::path file = directory / MODULE_FILE;
                 if (!fs::is_regular_file (file))
                 {
-                    report (dependency.place, "there is no " + file.string ());
+                    report (dependency.place, "wrong-module", "there is no " + file.string ());
                     return;
                 }
                 fs::path place = resolve (directory);
                 if (!dependency.git && leavesRepository (place))
                 {
-                    report (dependency.place, "a module from Git cannot use what is outside its "
-                                              "repository; others do not have that");
+                    report (dependency.place, "wrong-module",
+                            "a module from Git cannot use what is outside its "
+                            "repository; others do not have that");
                     return;
                 }
                 auto start = std::find (m_way.begin (), m_way.end (), place);
@@ -835,8 +853,9 @@ namespace levain
                     {
                         circle += "'" + m_names[*start] + "' needs ";
                     }
-                    report (dependency.place, "modules cannot depend on each other in a circle: " +
-                                                  circle + "'" + m_names[place] + "'");
+                    report (dependency.place, "wrong-module",
+                            "modules cannot depend on each other in a circle: " + circle + "'" +
+                                m_names[place] + "'");
                     return;
                 }
                 auto found = m_names.find (place);
@@ -844,8 +863,9 @@ namespace levain
                     found != m_names.end () ? found->second : read (shorten (place) / MODULE_FILE);
                 if (!name.empty () && name != dependency.name)
                 {
-                    report (dependency.place, "this module is named '" + name + "', and not '" +
-                                                  dependency.name + "'");
+                    report (dependency.place, "wrong-module",
+                            "this module is named '" + name + "', and not '" + dependency.name +
+                                "'");
                 }
             }
         };

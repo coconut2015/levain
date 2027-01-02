@@ -1,1 +1,1 @@
-src/Main.lev:10:9: error: there is no function named 'work'; write 'Main.work (...)'
+src/Main.lev:10:9: error: there is no function named 'work'; write 'Main.work (...)' [unknown-name]

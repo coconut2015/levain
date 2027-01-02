@@ -1,1 +1,1 @@
-inherit_fill.lev:32:37: error: each element needs an object of its own, so add them one by one
+inherit_fill.lev:32:37: error: each element needs an object of its own, so add them one by one [wrong-type]

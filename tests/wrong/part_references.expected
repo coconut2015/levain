@@ -1,4 +1,4 @@
-part_references.lev:23:30: error: a field with '&' cannot refer to a part of an array made with 'slice'; refer to the whole array
-part_references.lev:29:49: error: a field with '&' cannot refer to a part of an array made with 'slice'; refer to the whole array
-part_references.lev:30:57: error: a field with '&' cannot refer to a part of an array made with 'slice'; refer to the whole array
-part_references.lev:36:23: error: 'boxes' belongs to the caller, and others can still change this array; use 'copy'
+part_references.lev:23:30: error: a field with '&' cannot refer to a part of an array made with 'slice'; refer to the whole array [lives-longer]
+part_references.lev:29:49: error: a field with '&' cannot refer to a part of an array made with 'slice'; refer to the whole array [lives-longer]
+part_references.lev:30:57: error: a field with '&' cannot refer to a part of an array made with 'slice'; refer to the whole array [lives-longer]
+part_references.lev:36:23: error: 'boxes' belongs to the caller, and others can still change this array; use 'copy' [missing-copy]

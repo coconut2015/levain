@@ -1,1 +1,1 @@
-interface_invariant.lev:3:5: error: unexpected 'invariant'
+interface_invariant.lev:3:5: error: unexpected 'invariant' [wrong-syntax]

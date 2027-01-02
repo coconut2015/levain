@@ -1,1 +1,1 @@
-wait_effects.lev:6:15: error: 'Main.testThrows' can throw 'system:QueueFinishedException'
+wait_effects.lev:6:15: error: 'Main.testThrows' can throw 'system:QueueFinishedException' [not-allowed-exception]

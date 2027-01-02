@@ -1,2 +1,2 @@
-exception_fields.lev:15:11: error: 'BankException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one
-exception_fields.lev:20:11: error: 'BankException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one
+exception_fields.lev:15:11: error: 'BankException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one [wrong-exception]
+exception_fields.lev:20:11: error: 'BankException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one [wrong-exception]

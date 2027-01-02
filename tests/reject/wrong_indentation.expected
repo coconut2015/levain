@@ -1,1 +1,1 @@
-wrong_indentation.lev:5:7: error: this line starts after 6 spaces, and not after 8
+wrong_indentation.lev:5:7: error: this line starts after 6 spaces, and not after 8 [wrong-style]

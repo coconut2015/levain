@@ -1,1 +1,1 @@
-interface_ways.lev:207:27: error: expected Goal, but this is Box
+interface_ways.lev:207:27: error: expected Goal, but this is Box [wrong-type]

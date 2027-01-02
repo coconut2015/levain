@@ -1,1 +1,1 @@
-assignment_in_condition.lev:5:15: error: unexpected '=', expecting ')'; an assignment is a statement and has no value
+assignment_in_condition.lev:5:15: error: unexpected '=', expecting ')'; an assignment is a statement and has no value [wrong-syntax]

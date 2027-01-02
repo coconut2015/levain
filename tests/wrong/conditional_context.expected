@@ -1,2 +1,2 @@
-conditional_context.lev:10:26: error: this value is released at the end of its context, before 'kept'; use 'copy' to keep it
-conditional_context.lev:11:26: error: this value is released at the end of its context, before 'kept'; use 'copy' to keep it
+conditional_context.lev:10:26: error: this value is released at the end of its context, before 'kept'; use 'copy' to keep it [lives-longer]
+conditional_context.lev:11:26: error: this value is released at the end of its context, before 'kept'; use 'copy' to keep it [lives-longer]

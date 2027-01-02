@@ -1,2 +1,2 @@
-broken_others.lev:80:15: error: 'Files.release' could stop with an error: line 82, an earlier error in 'Files.add' can have left a 'Files' broken
-broken_others.lev:96:15: error: 'Main.read' could stop with an error: line 99, an earlier error in 'Range.move' can have left a 'Range' broken
+broken_others.lev:80:15: error: 'Files.release' could stop with an error: line 82, an earlier error in 'Files.add' can have left a 'Files' broken [broken-promise]
+broken_others.lev:96:15: error: 'Main.read' could stop with an error: line 99, an earlier error in 'Range.move' can have left a 'Range' broken [broken-promise]

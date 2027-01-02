@@ -1,2 +1,2 @@
-interface_contract.lev:5:32: error: 'Curious' has no function named 'isWide'
-interface_contract.lev:12:16: error: 'Curious' is an interface; make an object of a class that has it
+interface_contract.lev:5:32: error: 'Curious' has no function named 'isWide' [unknown-name]
+interface_contract.lev:12:16: error: 'Curious' is an interface; make an object of a class that has it [cannot-make]

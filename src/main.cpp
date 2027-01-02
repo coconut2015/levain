@@ -19,6 +19,7 @@
 #include "facts.hpp"
 #include "guide_pages.hpp"
 #include "hash.hpp"
+#include "messages.hpp"
 #include "module.hpp"
 #include "parser.hpp"
 #include "program.hpp"
@@ -57,7 +58,7 @@ namespace
         "  emit        print the program as C++\n"
         "  facts       print what callers know about each function\n"
         "  parse       print the syntax tree\n"
-        "  guide       explain the language, or one topic such as tasks\n"
+        "  guide       explain the language, a topic such as tasks, or the name of a message\n"
         "  query       answer a question about the module\n"
         "  add         add another module to what this one uses\n"
         "  update      use another version of a module from Git\n"
@@ -73,6 +74,8 @@ namespace
         "  --release   make the program fast\n"
         "\n"
         "  -o <file>   where build puts the executable\n"
+        "\n"
+        "  --json      write what check and test find as JSON\n"
         "\n"
         "tests:\n"
         "  --only <name>    run only a test, or those of a class or directory; can be repeated\n"
@@ -282,8 +285,12 @@ namespace
                    !(words.size () == 3 && words[2].empty ()) && !options.isStrict &&
                    !options.hasBuildOptions && !hasTestOptions (options);
         }
-        if (options.isJson || words.empty () || words.size () > 2 ||
-            (options.isStrict && !options.hasProofs))
+        if (options.isJson && (words.empty () || (words[0] != "check" && words[0] != "test") ||
+                               options.hasCoverage || !options.covers.empty ()))
+        {
+            return false; // the others have no results, and coverage has files of its own
+        }
+        if (words.empty () || words.size () > 2 || (options.isStrict && !options.hasProofs))
         {
             return false;
         }
@@ -331,6 +338,26 @@ namespace
         std::filesystem::path path;
     };
 
+    /** What the guide says about the name of a message, or nothing. */
+    std::string
+    findMessage (const std::string& name)
+    {
+        for (const levain::GuidePage& page : levain::GUIDE_PAGES)
+        {
+            const std::string text (page.text);
+            const std::size_t start = text.find ("\n- **" + name + "**");
+            if (page.topic == std::string_view ("messages") && start != std::string::npos)
+            {
+                // to the next one, or the next part of the page
+                const std::size_t end =
+                    std::min ({text.find ("\n- ", start + 1), text.find ("\n\n", start + 1),
+                               text.rfind ('\n')});
+                return text.substr (start + 1, end - start);
+            }
+        }
+        return "";
+    }
+
     /** Writes a page of the guide, which is for the version of this compiler. */
     int
     showGuide (const std::string& topic)
@@ -343,6 +370,11 @@ namespace
                 return 0;
             }
         }
+        if (const std::string message = findMessage (topic); !message.empty ())
+        {
+            std::cout << message;
+            return 0;
+        }
         std::cerr << "levain: error: the guide has no topic '" << topic << "', but:";
         for (const levain::GuidePage& page : levain::GUIDE_PAGES)
         {
@@ -352,15 +384,31 @@ namespace
         return 1;
     }
 
+    /** What came out so far, if it is written as JSON at the end. */
+    std::optional<levain::Results> results;
+
     int
     report (const std::vector<levain::Diagnostic>& diagnostics)
     {
         for (const levain::Diagnostic& diagnostic : diagnostics)
         {
-            std::cerr << diagnostic.path << ":" << diagnostic.line << ":" << diagnostic.column
-                      << ": error: " << diagnostic.message << '\n';
+            if (results)
+            {
+                results->errors.push_back (diagnostic);
+            }
+            else
+            {
+                levain::write (std::cerr, diagnostic);
+            }
         }
         return diagnostics.empty () ? 0 : 1;
+    }
+
+    /** Reports what is wrong with a command and not with a line. */
+    int
+    report (const std::string& place, const char* name, const std::string& message)
+    {
+        return report ({levain::Diagnostic{place, 0, 0, name, message}});
     }
 
     /** That proofs cannot be kept is no mistake of the program. */
@@ -410,12 +458,25 @@ namespace
             return 1;
         }
         std::size_t unproved = program.unproved.size ();
+        if (results)
+        {
+            results->proved = program.provedCount;
+            results->checks = program.provedCount + unproved;
+            if (options.isStrict)
+            {
+                return report (program.unproved);
+            }
+            if (options.command == "check")
+            {
+                results->unproved = program.unproved;
+            }
+            return 0;
+        }
         if (options.command == "check" || options.isStrict)
         {
             for (const levain::Diagnostic& check : program.unproved)
             {
-                std::cerr << check.path << ":" << check.line << ":" << check.column << ": "
-                          << (options.isStrict ? "error: " : "note: ") << check.message << '\n';
+                levain::write (std::cerr, check, options.isStrict);
             }
         }
         if (options.isStrict && unproved != 0)
@@ -450,9 +511,17 @@ namespace
                     known.emplace (node->tree->getPath (), node->lexeme.line, node->lexeme.column)
                         .second)
                 {
-                    std::cerr << node->tree->getPath () << ":" << node->lexeme.line << ":"
-                              << node->lexeme.column
-                              << ": note: 'never errors' is not checked without proofs\n";
+                    const levain::Diagnostic note{node->tree->getPath (), node->lexeme.line,
+                                                  node->lexeme.column, "not-proved",
+                                                  "'never errors' is not checked without proofs"};
+                    if (results)
+                    {
+                        results->notes.push_back (note);
+                    }
+                    else
+                    {
+                        levain::write (std::cerr, note, false);
+                    }
                 }
             }
         }
@@ -508,7 +577,7 @@ namespace
             if (levain::belongsTo (options.path, module))
             {
                 result.diagnostics.push_back (
-                    levain::Diagnostic{options.path, 1, 1,
+                    levain::Diagnostic{options.path, 1, 1, "wrong-module",
                                        "this file is a part of the module '" + module.name +
                                            "'; leave out its name, and the whole module is meant"});
             }
@@ -546,7 +615,7 @@ namespace
             {
                 result.diagnostics.push_back (
                     levain::Diagnostic{(module.directory / file->filename ()).string (), 1, 1,
-                                       "this module has no source files"});
+                                       "wrong-module", "this module has no source files"});
             }
             result.files.insert (result.files.end (), files.begin (), files.end ());
         }
@@ -642,11 +711,11 @@ namespace
             program, options.only, sources.directory, options.hasProofs, unknown);
         for (const std::string& name : unknown)
         {
-            std::cerr << sources.name << ": error: no test has the name '" << name << "'\n";
+            report (sources.name, "wrong-option", "no test has the name '" + name + "'");
         }
         if (tests.empty () && unknown.empty ())
         {
-            std::cerr << sources.name << ": error: there is no function with '@test'\n";
+            report (sources.name, "no-tests", "there is no function with '@test'");
         }
         if (tests.empty () || !unknown.empty ())
         {
@@ -658,8 +727,8 @@ namespace
                 std::filesystem::weakly_canonical (std::filesystem::absolute (options.coverageFile),
                                                    error))
         {
-            std::cerr << options.report << ": error: two results cannot be in the same file\n";
-            return 1;
+            return report (options.report, "wrong-option",
+                           "two results cannot be in the same file");
         }
         program.hasCoverage =
             options.hasCoverage || !options.coverageFile.empty () || !options.covers.empty ();
@@ -668,6 +737,10 @@ namespace
         int status = compileProgram (program, sources, options, executable);
         if (status != 0)
         {
+            if (results)
+            {
+                report (sources.name, "compiler-failed", "the C++ compiler failed");
+            }
             return status;
         }
         levain::Coverage coverage (program);
@@ -675,9 +748,8 @@ namespace
         {
             if (!coverage.isKnown (place))
             {
-                std::cerr << sources.name << ": error: there is no function or statement at '"
-                          << place << "'\n";
-                status = 1;
+                status = report (sources.name, "wrong-option",
+                                 "there is no function or statement at '" + place + "'");
             }
         }
         if (status != 0)
@@ -689,7 +761,11 @@ namespace
             (options.path.empty () ? "" : " " + quoteForShell (options.path)) +
             (options.hasProofs ? "" : " --no-proof") + (options.isRelease ? " --release" : "");
         status = levain::runTests (tests, executable, directory.path, sources.name, command,
-                                   options.schedules);
+                                   options.schedules, results.has_value ());
+        if (results && status < 128)
+        {
+            levain::addTests (*results, tests, command);
+        }
         if (!options.report.empty () && status < 128)
         {
             levain::writeReport (tests, options.report, sources.name);
@@ -1088,8 +1164,8 @@ namespace
             }
             catch (const levain::SyntaxError& error)
             {
-                sources.diagnostics.push_back (
-                    levain::Diagnostic{path, error.getLine (), error.getColumn (), error.what ()});
+                sources.diagnostics.push_back (levain::Diagnostic{
+                    path, error.getLine (), error.getColumn (), error.getName (), error.what ()});
             }
         }
         if (report (sources.diagnostics) != 0)
@@ -1234,9 +1310,8 @@ namespace
         }
         if (!hasMain)
         {
-            std::cerr << sources.name
-                      << ": error: there is no 'static void main ()' to start with\n";
-            return 1;
+            return report (sources.name, "no-main",
+                           "there is no 'static void main ()' to start with");
         }
         if (command == "build")
         {
@@ -1295,7 +1370,15 @@ main (int argc, char* argv[])
         {
             return changeDependencies (options);
         }
+        if (options.isJson && options.command != "query")
+        {
+            results.emplace ();
+        }
         int status = process (options);
+        if (results && (status <= 1 || !results->errors.empty ()))
+        {
+            levain::writeJson (std::cout, *results);
+        }
         if (status == 1 && options.command == "query" && !isAnswered)
         {
             answerOld (options);

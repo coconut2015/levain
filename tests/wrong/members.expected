@@ -1,17 +1,17 @@
-members.lev:9:9: error: there is nothing named 'balance'; a field is written as 'this.balance'
-members.lev:10:14: error: 'id' cannot change, since it is 'const'
-members.lev:12:9: error: an object cannot be replaced from inside; change its fields
-members.lev:17:14: error: 'Account.getBalance' cannot change its object, since it has 'const' after the ')'
-members.lev:18:16: error: there is no function named 'getLimit'; write 'Account.getLimit (...)'
-members.lev:23:16: error: there is nothing named 'this'; a 'static' function has no object
-members.lev:32:9: error: 'ada' cannot change, since it is 'const'
-members.lev:33:20: error: 'Account.getLimit' is static, so call it with its class
-members.lev:34:24: error: 'Account.getBalance' needs an object in front of the dot
-members.lev:35:20: error: 'Account' has no field named 'owner'
-members.lev:36:13: error: 'Account' has no function named 'release'
-members.lev:37:17: error: 'Account' has no function named 'open'
-members.lev:38:16: error: there is no class named 'Bank'
-members.lev:40:27: error: 'Account.deposit' does not change this, so leave out '&'
-members.lev:41:13: error: 'Account.deposit' takes 1 argument, not 0
-members.lev:42:9: error: 'Account.deposit' changes an object that nobody keeps, so the change is lost; give it a name first
-members.lev:43:17: error: 'Members.main' takes 0 arguments, not 1
+members.lev:9:9: error: there is nothing named 'balance'; a field is written as 'this.balance' [unknown-name]
+members.lev:10:14: error: 'id' cannot change, since it is 'const' [cannot-change]
+members.lev:12:9: error: an object cannot be replaced from inside; change its fields [cannot-change]
+members.lev:17:14: error: 'Account.getBalance' cannot change its object, since it has 'const' after the ')' [cannot-change]
+members.lev:18:16: error: there is no function named 'getLimit'; write 'Account.getLimit (...)' [unknown-name]
+members.lev:23:16: error: there is nothing named 'this'; a 'static' function has no object [unknown-name]
+members.lev:32:9: error: 'ada' cannot change, since it is 'const' [cannot-change]
+members.lev:33:20: error: 'Account.getLimit' is static, so call it with its class [wrong-call]
+members.lev:34:24: error: 'Account.getBalance' needs an object in front of the dot [wrong-call]
+members.lev:35:20: error: 'Account' has no field named 'owner' [unknown-name]
+members.lev:36:13: error: 'Account' has no function named 'release' [unknown-name]
+members.lev:37:17: error: 'Account' has no function named 'open' [unknown-name]
+members.lev:38:16: error: there is no class named 'Bank' [unknown-name]
+members.lev:40:27: error: 'Account.deposit' does not change this, so leave out '&' [unneeded-ampersand]
+members.lev:41:13: error: 'Account.deposit' takes 1 argument, not 0 [wrong-arguments]
+members.lev:42:9: error: 'Account.deposit' changes an object that nobody keeps, so the change is lost; give it a name first [unused-result]
+members.lev:43:17: error: 'Members.main' takes 0 arguments, not 1 [wrong-arguments]

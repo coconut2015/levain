@@ -1,1 +1,1 @@
-old_object.lev:7:27: error: 'old' cannot keep an object that others inherit from; use single values
+old_object.lev:7:27: error: 'old' cannot keep an object that others inherit from; use single values [wrong-contract]

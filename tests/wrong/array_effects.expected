@@ -1,6 +1,6 @@
-array_effects.lev:6:35: error: 'removeLast' changes the array, so give its result a name on its own line first
-array_effects.lev:7:23: error: 'removeAt' changes the array, so give its result a name on its own line first
-array_effects.lev:8:20: error: 'removeLast' changes the array, so give its result a name on its own line first
-array_effects.lev:10:37: error: 'removeLast' changes the array, so give its result a name on its own line first
-array_effects.lev:33:16: error: this allocates memory, which is not allowed here
-array_effects.lev:37:25: error: a contract cannot change anything
+array_effects.lev:6:35: error: 'removeLast' changes the array, so give its result a name on its own line first [separate-line]
+array_effects.lev:7:23: error: 'removeAt' changes the array, so give its result a name on its own line first [separate-line]
+array_effects.lev:8:20: error: 'removeLast' changes the array, so give its result a name on its own line first [separate-line]
+array_effects.lev:10:37: error: 'removeLast' changes the array, so give its result a name on its own line first [separate-line]
+array_effects.lev:33:16: error: this allocates memory, which is not allowed here [broken-promise]
+array_effects.lev:37:25: error: a contract cannot change anything [wrong-contract]

@@ -1,11 +1,11 @@
-context_in_objects.lev:52:49: error: this belongs to a 'Context', which can go away sooner; use 'copy' to keep it
-context_in_objects.lev:57:42: error: this belongs to a 'Context', which can go away sooner; use 'copy' to keep it
-context_in_objects.lev:62:34: error: 'Office.getMutableShop' does not tell in which context this is, so nothing with a text or an array can be put into it; do that in a function of the object
-context_in_objects.lev:67:31: error: 'Office' has a 'Context', so it has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over
-context_in_objects.lev:72:31: error: 'Office' has a 'Context', so it has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over
-context_in_objects.lev:77:43: error: a 'Context' has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over
-context_in_objects.lev:84:16: error: 'next' is handed over above, so it is gone
-context_in_objects.lev:90:74: error: 'shop' is handed over above, so it is gone
-context_in_objects.lev:96:46: error: an object is only handed over to a new object that gets a name or is returned
-context_in_objects.lev:104:20: error: this block uses 'office.shop', so nobody can replace it or hand it over in it
-context_in_objects.lev:112:13: error: this block uses 'office.shop', so nobody can replace it or hand it over in it
+context_in_objects.lev:52:49: error: this belongs to a 'Context', which can go away sooner; use 'copy' to keep it [lives-longer]
+context_in_objects.lev:57:42: error: this belongs to a 'Context', which can go away sooner; use 'copy' to keep it [lives-longer]
+context_in_objects.lev:62:34: error: 'Office.getMutableShop' does not tell in which context this is, so nothing with a text or an array can be put into it; do that in a function of the object [wrong-context]
+context_in_objects.lev:67:31: error: 'Office' has a 'Context', so it has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over [cannot-copy]
+context_in_objects.lev:72:31: error: 'Office' has a 'Context', so it has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over [cannot-copy]
+context_in_objects.lev:77:43: error: a 'Context' has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over [cannot-copy]
+context_in_objects.lev:84:16: error: 'next' is handed over above, so it is gone [handed-over]
+context_in_objects.lev:90:74: error: 'shop' is handed over above, so it is gone [handed-over]
+context_in_objects.lev:96:46: error: an object is only handed over to a new object that gets a name or is returned [handed-over]
+context_in_objects.lev:104:20: error: this block uses 'office.shop', so nobody can replace it or hand it over in it [still-used]
+context_in_objects.lev:112:13: error: this block uses 'office.shop', so nobody can replace it or hand it over in it [still-used]

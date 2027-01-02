@@ -1,11 +1,11 @@
-src/Names.lev:1:23: error: this is its name already
-src/Names.lev:2:22: error: there is already something named 'Names'
-src/Names.lev:3:21: error: there is already something named 'String'
-src/Order.lev:2:8: error: imports are sorted, so this one goes before 'bank:Zero'
-src/Order.lev:3:8: error: this is imported already
-src/Order.lev:4:8: error: this is imported already
-src/Order.lev:5:8: error: imports are sorted, so this one goes before 'bank:Rates'
-src/Order.lev:6:8: error: there is no 'bank:missing/Limits'
-src/Order.lev:8:8: error: imports are sorted, so this one goes before 'bank:old/Limits'
-src/Order.lev:9:8: error: 'bank' does not depend on 'money'; its module.toml says what it depends on
-src/Same.lev:2:8: error: there is already something named 'Limits'; give this one another name with 'as'
+src/Names.lev:1:23: error: this is its name already [wrong-import]
+src/Names.lev:2:22: error: there is already something named 'Names' [name-taken]
+src/Names.lev:3:21: error: there is already something named 'String' [name-taken]
+src/Order.lev:2:8: error: imports are sorted, so this one goes before 'bank:Zero' [wrong-import]
+src/Order.lev:3:8: error: this is imported already [name-taken]
+src/Order.lev:4:8: error: this is imported already [name-taken]
+src/Order.lev:5:8: error: imports are sorted, so this one goes before 'bank:Rates' [wrong-import]
+src/Order.lev:6:8: error: there is no 'bank:missing/Limits' [unknown-name]
+src/Order.lev:8:8: error: imports are sorted, so this one goes before 'bank:old/Limits' [wrong-import]
+src/Order.lev:9:8: error: 'bank' does not depend on 'money'; its module.toml says what it depends on [wrong-import]
+src/Same.lev:2:8: error: there is already something named 'Limits'; give this one another name with 'as' [name-taken]

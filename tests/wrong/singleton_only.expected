@@ -1,4 +1,4 @@
-singleton_only.lev:41:28: error: 'Log' is a singleton, so only the 'return' of its 'getInstance' makes one; use 'Log.getInstance ()'
-singleton_only.lev:42:28: error: 'Log' is a singleton, so there is no second one; copy what you need of it
-singleton_only.lev:43:41: error: 'Registry<int64>' is a singleton, so only the 'return' of its 'getInstance' makes one; use 'Registry<int64>.getInstance ()'
-singleton_only.lev:45:15: error: 'Holder<Log>' does not work: 'Log' is a singleton, and this field would hold a second one; write '&' after its type to refer to it (singleton_only.lev:33:5)
+singleton_only.lev:41:28: error: 'Log' is a singleton, so only the 'return' of its 'getInstance' makes one; use 'Log.getInstance ()' [wrong-singleton]
+singleton_only.lev:42:28: error: 'Log' is a singleton, so there is no second one; copy what you need of it [cannot-copy]
+singleton_only.lev:43:41: error: 'Registry<int64>' is a singleton, so only the 'return' of its 'getInstance' makes one; use 'Registry<int64>.getInstance ()' [wrong-singleton]
+singleton_only.lev:45:15: error: 'Holder<Log>' does not work: 'Log' is a singleton, and this field would hold a second one; write '&' after its type to refer to it (singleton_only.lev:33:5) [wrong-singleton]

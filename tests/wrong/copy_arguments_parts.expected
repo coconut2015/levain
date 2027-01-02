@@ -1,2 +1,2 @@
-copy_arguments_parts.lev:17:61: error: this value is released at the end of its context, before 'title'; use 'copy' to keep it
-copy_arguments_parts.lev:18:52: error: this value is released at the end of its context, before 'title'; use 'copy' to keep it
+copy_arguments_parts.lev:17:61: error: this value is released at the end of its context, before 'title'; use 'copy' to keep it [lives-longer]
+copy_arguments_parts.lev:18:52: error: this value is released at the end of its context, before 'title'; use 'copy' to keep it [lives-longer]

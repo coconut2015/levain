@@ -1,1 +1,1 @@
-later_word.lev:1:1: error: 'discard' is not supported yet
+later_word.lev:1:1: error: 'discard' is not supported yet [not-supported]

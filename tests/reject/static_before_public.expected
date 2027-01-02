@@ -1,1 +1,1 @@
-static_before_public.lev:3:12: error: 'public' goes first, and only once
+static_before_public.lev:3:12: error: 'public' goes first, and only once [wrong-syntax]

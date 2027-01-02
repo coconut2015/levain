@@ -1,2 +1,2 @@
-lambda_contracts.lev:10:45: error: a lambda in a contract is not supported yet
-lambda_contracts.lev:18:51: error: a lambda in a contract is not supported yet
+lambda_contracts.lev:10:45: error: a lambda in a contract is not supported yet [not-supported]
+lambda_contracts.lev:18:51: error: a lambda in a contract is not supported yet [not-supported]

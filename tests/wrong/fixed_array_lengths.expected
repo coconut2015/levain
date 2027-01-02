@@ -1,6 +1,6 @@
-fixed_array_lengths.lev:8:42: error: the length of such an array is from 1 to 65536, since it is in the variable itself; use a T[] or a T[max]
-fixed_array_lengths.lev:13:42: error: the length of such an array is from 1 to 65536, since it is in the variable itself; use a T[] or a T[max]
-fixed_array_lengths.lev:18:42: error: int64[300][300] has more than 65536 values in the variable itself; use a T[] or a T[max] for some of them
-fixed_array_lengths.lev:23:42: error: expected int64, but this is float64; convert it with 'int64 (...)'
-fixed_array_lengths.lev:28:42: error: a type needs this constant, and the compiler can only compute numbers with '+', '-', '*', '/' and '%' yet (fixed_array_lengths.lev:6:33)
-fixed_array_lengths.lev:33:45: error: there is nothing named 'MISSING'
+fixed_array_lengths.lev:8:42: error: the length of such an array is from 1 to 65536, since it is in the variable itself; use a T[] or a T[max] [impossible-type]
+fixed_array_lengths.lev:13:42: error: the length of such an array is from 1 to 65536, since it is in the variable itself; use a T[] or a T[max] [impossible-type]
+fixed_array_lengths.lev:18:42: error: int64[300][300] has more than 65536 values in the variable itself; use a T[] or a T[max] for some of them [impossible-type]
+fixed_array_lengths.lev:23:42: error: expected int64, but this is float64; convert it with 'int64 (...)' [wrong-type]
+fixed_array_lengths.lev:28:42: error: a type needs this constant, and the compiler can only compute numbers with '+', '-', '*', '/' and '%' yet (fixed_array_lengths.lev:6:33) [wrong-constant]
+fixed_array_lengths.lev:33:45: error: there is nothing named 'MISSING' [unknown-name]

@@ -1,1 +1,1 @@
-function_outside_class.lev:1:8: error: unexpected 'void'; only a class or an enum can be here, and functions are in a class
+function_outside_class.lev:1:8: error: unexpected 'void'; only a class or an enum can be here, and functions are in a class [wrong-syntax]

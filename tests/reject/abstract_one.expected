@@ -1,1 +1,1 @@
-abstract_one.lev:25:38: error: only '= 0' can be here, for a function that other classes write
+abstract_one.lev:25:38: error: only '= 0' can be here, for a function that other classes write [wrong-syntax]

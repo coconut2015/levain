@@ -1,1 +1,1 @@
-error_fields.lev:6:11: error: 'system:Error' is an error, which is only caught and given to functions as a 'const' argument, so nothing else can keep or return one; its texts can be kept
+error_fields.lev:6:11: error: 'system:Error' is an error, which is only caught and given to functions as a 'const' argument, so nothing else can keep or return one; its texts can be kept [wrong-exception]

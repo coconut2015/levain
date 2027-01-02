@@ -1,1 +1,1 @@
-static_after_const.lev:3:24: error: a 'static' function has no object, so it has no 'const' after the ')'
+static_after_const.lev:3:24: error: a 'static' function has no object, so it has no 'const' after the ')' [unneeded-const]

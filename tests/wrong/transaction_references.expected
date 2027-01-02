@@ -1,2 +1,2 @@
-transaction_references.lev:9:13: error: 'values' cannot change here, since 'part' refers to it and is still needed
-transaction_references.lev:23:20: error: 'others' cannot change here, since 'first' refers to it and is still needed
+transaction_references.lev:9:13: error: 'values' cannot change here, since 'part' refers to it and is still needed [still-used]
+transaction_references.lev:23:20: error: 'others' cannot change here, since 'first' refers to it and is still needed [still-used]

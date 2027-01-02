@@ -1,6 +1,6 @@
-mutable_iterators.lev:91:34: error: 'fixed' cannot change, since it is 'const'
-mutable_iterators.lev:100:40: error: 'MutableQueueIterator<Account>.next' moves on and hands out a part that can change, so only a loop calls it, as in 'for (Account& element in elements)'
-mutable_iterators.lev:101:18: error: 'MutableQueueIterator<Account>.next' moves on and hands out a part that can change, so only a loop calls it, as in 'for (Account& element in elements)'
-mutable_iterators.lev:102:34: error: the loop would change this iterator; give the loop what the iterator goes through
-mutable_iterators.lev:106:43: error: this loop needs an array or an object with the interface 'MutableIterable', and this is QueueIterator<Account>
-mutable_iterators.lev:110:14: error: the elements are Account, and not int64
+mutable_iterators.lev:91:34: error: 'fixed' cannot change, since it is 'const' [cannot-change]
+mutable_iterators.lev:100:40: error: 'MutableQueueIterator<Account>.next' moves on and hands out a part that can change, so only a loop calls it, as in 'for (Account& element in elements)' [wrong-loop]
+mutable_iterators.lev:101:18: error: 'MutableQueueIterator<Account>.next' moves on and hands out a part that can change, so only a loop calls it, as in 'for (Account& element in elements)' [wrong-loop]
+mutable_iterators.lev:102:34: error: the loop would change this iterator; give the loop what the iterator goes through [wrong-loop]
+mutable_iterators.lev:106:43: error: this loop needs an array or an object with the interface 'MutableIterable', and this is QueueIterator<Account> [wrong-loop]
+mutable_iterators.lev:110:14: error: the elements are Account, and not int64 [wrong-type]

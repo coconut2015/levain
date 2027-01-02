@@ -1,4 +1,4 @@
-copy_into_arrays.lev:60:13: error: 'Book.rename' can keep memory of this context in 'book', which is there for longer; call it after the '@context' block
-copy_into_arrays.lev:61:13: error: 'Book.addLonger' can keep memory of this context in 'book', which is there for longer; call it after the '@context' block
-copy_into_arrays.lev:62:13: error: 'Book.addEntry' can keep memory of this context in 'book', which is there for longer; call it after the '@context' block
-copy_into_arrays.lev:63:13: error: 'Book.addLine' can keep memory of this context in 'book', which is there for longer; call it after the '@context' block
+copy_into_arrays.lev:60:13: error: 'Book.rename' can keep memory of this context in 'book', which is there for longer; call it after the '@context' block [lives-longer]
+copy_into_arrays.lev:61:13: error: 'Book.addLonger' can keep memory of this context in 'book', which is there for longer; call it after the '@context' block [lives-longer]
+copy_into_arrays.lev:62:13: error: 'Book.addEntry' can keep memory of this context in 'book', which is there for longer; call it after the '@context' block [lives-longer]
+copy_into_arrays.lev:63:13: error: 'Book.addLine' can keep memory of this context in 'book', which is there for longer; call it after the '@context' block [lives-longer]

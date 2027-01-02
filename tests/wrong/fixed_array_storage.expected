@@ -1,1 +1,1 @@
-fixed_array_storage.lev:9:41: error: Row[1000] has more than 65536 values in the variable itself; use a T[] or a T[max] for some of them
+fixed_array_storage.lev:9:41: error: Row[1000] has more than 65536 values in the variable itself; use a T[] or a T[max] for some of them [impossible-type]

@@ -1,1 +1,1 @@
-make_abstract.lev:32:26: error: nobody can make a 'Square', since 'Square.f' has no body; make one of a class that inherits from it
+make_abstract.lev:32:26: error: nobody can make a 'Square', since 'Square.f' has no body; make one of a class that inherits from it [cannot-make]

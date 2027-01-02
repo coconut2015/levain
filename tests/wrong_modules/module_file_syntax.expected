@@ -1,1 +1,1 @@
-module.toml:2:14: error: Error while parsing floating-point: expected decimal digit or exponent, saw '.'
+module.toml:2:14: error: Error while parsing floating-point: expected decimal digit or exponent, saw '.' [wrong-module]

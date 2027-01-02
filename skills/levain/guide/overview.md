@@ -80,4 +80,5 @@ Each is a file next to this one. `levain guide <topic>` shows the same.
 | [system](system.md) | The classes that are always there, and what is not there yet |
 | [modules](modules.md) | `module.toml`, `import`, `public`, dependencies, questions to the compiler |
 | [tests](tests.md) | `@test`, `check`, coverage, orders of tasks |
+| [messages](messages.md) | What each message means, and the output as JSON |
 | [install](install.md) | How to get the compiler |

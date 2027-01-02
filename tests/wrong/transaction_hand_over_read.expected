@@ -1,1 +1,1 @@
-transaction_hand_over_read.lev:55:20: error: 'opened' cannot change here, since 'reader' refers to it and is still needed
+transaction_hand_over_read.lev:55:20: error: 'opened' cannot change here, since 'reader' refers to it and is still needed [still-used]

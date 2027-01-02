@@ -18,7 +18,7 @@ write it:
 
 .. code-block:: text
 
-   example.lev:5:15: error: unexpected '=', expecting ')'; an assignment is a statement and has no value
+   example.lev:5:15: error: unexpected '=', expecting ')'; an assignment is a statement and has no value [wrong-syntax]
 
 Inside parentheses and brackets a line can be broken anywhere.
 

@@ -1,1 +1,1 @@
-template_constant_sum.lev:3:24: error: unexpected '+', expecting ',' or '>'
+template_constant_sum.lev:3:24: error: unexpected '+', expecting ',' or '>' [wrong-syntax]

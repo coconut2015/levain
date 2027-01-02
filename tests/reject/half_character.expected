@@ -1,1 +1,1 @@
-half_character.lev:5:16: error: there is no character with this number
+half_character.lev:5:16: error: there is no character with this number [wrong-syntax]

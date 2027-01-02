@@ -1,2 +1,2 @@
-tasks_counting.lev:48:63: error: 'Main.countVowels' can count one more name for a part of 'text', which others can use at the same time; give the task a 'copy', or let it keep one
-tasks_counting.lev:49:60: error: 'Main.getArea' can count one more name for a part of 'shape', which others can use at the same time; give the task a 'copy', or let it keep one
+tasks_counting.lev:48:63: error: 'Main.countVowels' can count one more name for a part of 'text', which others can use at the same time; give the task a 'copy', or let it keep one [wrong-task]
+tasks_counting.lev:49:60: error: 'Main.getArea' can count one more name for a part of 'shape', which others can use at the same time; give the task a 'copy', or let it keep one [wrong-task]

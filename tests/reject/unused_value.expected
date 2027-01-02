@@ -1,1 +1,1 @@
-unused_value.lev:5:11: error: this value is not used; a statement has to do something
+unused_value.lev:5:11: error: this value is not used; a statement has to do something [wrong-syntax]

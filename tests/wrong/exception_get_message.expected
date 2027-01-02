@@ -1,1 +1,1 @@
-exception_get_message.lev:6:18: error: 'OtherException' inherits 'getMessage' from 'system:Exception', so this needs another name
+exception_get_message.lev:6:18: error: 'OtherException' inherits 'getMessage' from 'system:Exception', so this needs another name [wrong-override]

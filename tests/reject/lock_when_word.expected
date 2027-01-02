@@ -1,1 +1,1 @@
-lock_when_word.lev:14:13: error: this is 'until', and only 'when' or '{' can come after a 'synchronized (...)'
+lock_when_word.lev:14:13: error: this is 'until', and only 'when' or '{' can come after a 'synchronized (...)' [wrong-syntax]

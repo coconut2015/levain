@@ -1,18 +1,18 @@
-message_queues.lev:29:15: error: a 'MessageQueue' for Shape is not supported yet
-message_queues.lev:30:15: error: a 'MessageQueue' for Link<Job> is not supported yet
-message_queues.lev:31:15: error: a 'MessageQueue' for system:SharedContext<Job> is not supported yet
-message_queues.lev:32:15: error: a 'MessageQueue' for system:Releasable is not supported yet
-message_queues.lev:33:15: error: a 'MessageQueue' for Request is not supported yet
-message_queues.lev:38:14: error: 'send' takes one message, without a name
-message_queues.lev:39:14: error: 'send' takes one message, without a name
-message_queues.lev:40:14: error: 'send' takes one message, without a name
-message_queues.lev:41:20: error: expected Job, but this is String
-message_queues.lev:43:21: error: 'send' does not change this, so leave out '&'
-message_queues.lev:48:20: error: expected Job, but this is null
-message_queues.lev:49:20: error: expected Job, but this is Job?; check that it is not null first
-message_queues.lev:58:14: error: a message is not a part of the queue, so leave out '&' and write 'const'
-message_queues.lev:62:20: error: the elements are Job, and not String
-message_queues.lev:66:31: error: nobody else has this queue, so nothing can come; give it a name first
-message_queues.lev:70:24: error: there is already something named 'jobs'; choose another name
-message_queues.lev:81:20: error: this belongs to a 'Context', which can go away sooner; use 'copy' to keep it
-message_queues.lev:88:40: error: 'system:MessageQueue<Job>' is for several tasks, so it has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over
+message_queues.lev:29:15: error: a 'MessageQueue' for Shape is not supported yet [not-supported]
+message_queues.lev:30:15: error: a 'MessageQueue' for Link<Job> is not supported yet [not-supported]
+message_queues.lev:31:15: error: a 'MessageQueue' for system:SharedContext<Job> is not supported yet [not-supported]
+message_queues.lev:32:15: error: a 'MessageQueue' for system:Releasable is not supported yet [not-supported]
+message_queues.lev:33:15: error: a 'MessageQueue' for Request is not supported yet [not-supported]
+message_queues.lev:38:14: error: 'send' takes one message, without a name [wrong-queue]
+message_queues.lev:39:14: error: 'send' takes one message, without a name [wrong-queue]
+message_queues.lev:40:14: error: 'send' takes one message, without a name [wrong-queue]
+message_queues.lev:41:20: error: expected Job, but this is String [wrong-type]
+message_queues.lev:43:21: error: 'send' does not change this, so leave out '&' [unneeded-ampersand]
+message_queues.lev:48:20: error: expected Job, but this is null [wrong-type]
+message_queues.lev:49:20: error: expected Job, but this is Job?; check that it is not null first [may-be-null]
+message_queues.lev:58:14: error: a message is not a part of the queue, so leave out '&' and write 'const' [unneeded-ampersand]
+message_queues.lev:62:20: error: the elements are Job, and not String [wrong-type]
+message_queues.lev:66:31: error: nobody else has this queue, so nothing can come; give it a name first [wrong-queue]
+message_queues.lev:70:24: error: there is already something named 'jobs'; choose another name [name-taken]
+message_queues.lev:81:20: error: this belongs to a 'Context', which can go away sooner; use 'copy' to keep it [lives-longer]
+message_queues.lev:88:40: error: 'system:MessageQueue<Job>' is for several tasks, so it has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over [cannot-copy]

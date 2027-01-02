@@ -1,2 +1,2 @@
-conditional_null.lev:7:41: error: these have different types, int64 and String
-conditional_null.lev:8:25: error: expected int64, but this is int64?; check that it is not null first
+conditional_null.lev:7:41: error: these have different types, int64 and String [wrong-type]
+conditional_null.lev:8:25: error: expected int64, but this is int64?; check that it is not null first [may-be-null]

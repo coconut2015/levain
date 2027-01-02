@@ -1,1 +1,1 @@
-override_throws.lev:32:26: error: 'Square.getArea' can throw 'BadException', and 'Shape.getArea' says 'never throws'
+override_throws.lev:32:26: error: 'Square.getArea' can throw 'BadException', and 'Shape.getArea' says 'never throws' [not-allowed-exception]

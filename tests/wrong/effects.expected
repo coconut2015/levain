@@ -1,6 +1,6 @@
-effects.lev:16:35: error: a contract cannot print
-effects.lev:19:33: error: 'Effects.next' can change its arguments, so give its result a name on its own line first
-effects.lev:20:42: error: more than one call here prints or changes something; give each its own line
-effects.lev:28:24: error: 'Effects.h' allocates memory, which is not allowed here
-effects.lev:39:33: error: this allocates memory, which is not allowed here
-effects.lev:43:35: error: this allocates memory, which is not allowed here
+effects.lev:16:35: error: a contract cannot print [wrong-contract]
+effects.lev:19:33: error: 'Effects.next' can change its arguments, so give its result a name on its own line first [separate-line]
+effects.lev:20:42: error: more than one call here prints or changes something; give each its own line [separate-line]
+effects.lev:28:24: error: 'Effects.h' allocates memory, which is not allowed here [broken-promise]
+effects.lev:39:33: error: this allocates memory, which is not allowed here [broken-promise]
+effects.lev:43:35: error: this allocates memory, which is not allowed here [broken-promise]

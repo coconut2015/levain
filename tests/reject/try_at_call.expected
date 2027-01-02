@@ -1,1 +1,1 @@
-try_at_call.lev:5:9: error: a call has no 'try' in front of it, also if it can throw; 'try' starts a block with a 'catch' or 'finally'
+try_at_call.lev:5:9: error: a call has no 'try' in front of it, also if it can throw; 'try' starts a block with a 'catch' or 'finally' [wrong-word]

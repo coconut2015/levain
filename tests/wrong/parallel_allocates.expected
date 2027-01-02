@@ -1,1 +1,1 @@
-parallel_allocates.lev:7:21: error: this allocates memory, which is not allowed here
+parallel_allocates.lev:7:21: error: this allocates memory, which is not allowed here [broken-promise]

@@ -1,1 +1,1 @@
-inherit_itself.lev:23:11: error: 'A' cannot inherit from itself
+inherit_itself.lev:23:11: error: 'A' cannot inherit from itself [wrong-inheritance]

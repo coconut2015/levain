@@ -1,1 +1,1 @@
-array_name.lev:3:17: error: the type of an array is 'T[]', 'T[max]' or 'T[SIZE]'
+array_name.lev:3:17: error: the type of an array is 'T[]', 'T[max]' or 'T[SIZE]' [wrong-syntax]

@@ -1,6 +1,6 @@
-context_links_fields.lev:32:9: error: 'Office.renew' can replace 'this', and 'link' can have links of it until its block ends; put what needs them into a block of its own
-context_links_fields.lev:76:17: error: 'Office.renew' can replace 'company.left', and 'link' can have links of it until its block ends; put what needs them into a block of its own
-context_links_fields.lev:77:22: error: this replaces 'company.left.shop', and 'link' can have links of it until its block ends; put what needs them into a block of its own
-context_links_fields.lev:78:9: error: this replaces 'company', and 'link' can have links of it until its block ends; put what needs them into a block of its own
-context_links_fields.lev:86:17: error: 'Office.renew' can replace 'company.right', and 'link' can have links of it until its block ends; put what needs them into a block of its own
-context_links_fields.lev:92:16: error: this is gone after this line, and the result of 'Office.getFirst' can be a link of it; give it a name first
+context_links_fields.lev:32:9: error: 'Office.renew' can replace 'this', and 'link' can have links of it until its block ends; put what needs them into a block of its own [wrong-context]
+context_links_fields.lev:76:17: error: 'Office.renew' can replace 'company.left', and 'link' can have links of it until its block ends; put what needs them into a block of its own [wrong-context]
+context_links_fields.lev:77:22: error: this replaces 'company.left.shop', and 'link' can have links of it until its block ends; put what needs them into a block of its own [wrong-context]
+context_links_fields.lev:78:9: error: this replaces 'company', and 'link' can have links of it until its block ends; put what needs them into a block of its own [wrong-context]
+context_links_fields.lev:86:17: error: 'Office.renew' can replace 'company.right', and 'link' can have links of it until its block ends; put what needs them into a block of its own [wrong-context]
+context_links_fields.lev:92:16: error: this is gone after this line, and the result of 'Office.getFirst' can be a link of it; give it a name first [wrong-context]

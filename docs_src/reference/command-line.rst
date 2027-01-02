@@ -76,7 +76,8 @@ Without a file, the command is about the module that the current directory is in
    * - ``--coverage-file <file>``
      - Writes what the tests reach in the format of LCOV
    * - ``--json``
-     - Writes the answer of ``query`` as JSON
+     - Writes the answer of ``query`` as JSON, or what ``check`` and ``test`` find. See
+       :ref:`messages-as-json`
    * - ``--path <directory>``
      - Where a module is in the repository, for ``add``
    * - ``--for-tests``
@@ -85,6 +86,45 @@ Without a file, the command is about the module that the current directory is in
      - Prints the version
 
 See :doc:`../guide/builds` for how they fit together.
+
+Messages
+--------
+
+The first line of each error ends with a name, which stays the same also if the text gets better:
+
+.. code-block:: text
+
+   example.lev:5:9: error: nothing changes 'total', so it has to be 'const' [missing-const]
+
+``levain guide missing-const`` explains it, and ``levain guide messages`` all of them.
+
+.. _messages-as-json:
+
+With ``--json``, ``check`` and ``test`` write one object, also if there are mistakes:
+
+.. code-block:: text
+
+   > levain check --json
+   {
+     "errors": [],
+     "notes": [],
+     "unproved": [
+       {"file": "sum.lev", "line": 5, "column": 18, "name": "not-proved", "text": "not proved: the result of '+' fits into int64", "example": "a = 1, b = 9223372036854775807"}
+     ],
+     "proved": 2,
+     "checks": 3
+   }
+
+- Each message has a ``name`` and a ``text``, and a ``file``, a ``line`` and a ``column`` if it is about the sources.
+- ``unproved`` is what the program checks when it runs, often with an ``example`` of values for which that could
+  fail. Only ``check`` has it. With ``--strict``, these are in ``errors``.
+- ``proved`` and ``checks`` are only there if something was tried, and not with ``--no-proof``.
+- ``test`` has ``tests`` too. Each has its ``name``, ``file``, ``line``, ``seconds``, and ``passed``, ``proved``,
+  ``failed`` or ``skipped`` as its ``result``. One that failed has a ``text``, its ``output``, and with ``--schedules``
+  the command that does the same again as ``repeat``.
+- If Levain could not do its work, the exit code is ``2``, the reason is in the error output, and there can be no JSON.
+
+``--coverage`` and ``--covers`` do not work with it. ``--coverage-file`` and ``--report`` write files, so they do.
 
 Environment
 -----------

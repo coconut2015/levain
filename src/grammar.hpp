@@ -154,7 +154,7 @@ namespace levain
         {
             Lexeme lexeme = take ();
             std::string_view word = lexeme.text;
-            fail (lexeme,
+            fail (lexeme, "wrong-word",
                   "there is no '" + std::string (word) + "'; " +
                       (word == "none"                       ? "write 'null'"
                        : word == "struct"                   ? "write 'class'"
@@ -197,7 +197,7 @@ namespace levain
         void
         badAs ()
         {
-            fail (take (), "'as' is a word of the language, and only for an import");
+            fail (take (), "wrong-syntax", "'as' is a word of the language, and only for an import");
         }
 
         [[cookcc::lex ("discard", state = "INITIAL,NESTED")]]
@@ -205,7 +205,7 @@ namespace levain
         laterWord ()
         {
             Lexeme lexeme = take ();
-            fail (lexeme, "'" + std::string (lexeme.text) + "' is not supported yet");
+            fail (lexeme, "not-supported", "'" + std::string (lexeme.text) + "' is not supported yet");
         }
 
         // blank lines, and lines with only a comment, belong to the end of the line before them
@@ -345,7 +345,7 @@ namespace levain
         void
         badImport ()
         {
-            fail (take (), "write an import as 'import bank:transfer/Limits', and 'as OldLimits' "
+            fail (take (), "wrong-syntax", "write an import as 'import bank:transfer/Limits', and 'as OldLimits' "
                            "after it for another name");
         }
 
@@ -391,14 +391,14 @@ namespace levain
         badNumber ()
         {
             Lexeme lexeme = take ();
-            fail (lexeme, "'" + std::string (lexeme.text) + "' is not a number");
+            fail (lexeme, "wrong-syntax", "'" + std::string (lexeme.text) + "' is not a number");
         }
 
         [[cookcc::lex (R"("..")", state = "INITIAL,NESTED")]]
         void
         badRange ()
         {
-            fail (take (), "there is no '..'; count with '(int64 i = 0; i < count; ++i)'");
+            fail (take (), "wrong-word", "there is no '..'; count with '(int64 i = 0; i < count; ++i)'");
         }
 
         [[cookcc::lex (R"([a-zA-Z_][a-zA-Z0-9_]*)", state = "INITIAL,NESTED")]]
@@ -406,7 +406,7 @@ namespace levain
         badName ()
         {
             Lexeme lexeme = take ();
-            fail (lexeme, "'" + std::string (lexeme.text) + "' is not a name in Levain; write " +
+            fail (lexeme, "wrong-name", "'" + std::string (lexeme.text) + "' is not a name in Levain; write " +
                               "'maxBalance' for variables and functions, 'MaxBalance' for " +
                               "classes and 'MAX_BALANCE' for constants");
         }
@@ -417,21 +417,21 @@ namespace levain
         {
             Lexeme lexeme = take ();
             const char* word = lexeme.text == "&&" ? "and" : lexeme.text == "||" ? "or" : "not";
-            fail (lexeme, "there is no '" + std::string (lexeme.text) + "'; write '" + word + "'");
+            fail (lexeme, "wrong-word", "there is no '" + std::string (lexeme.text) + "'; write '" + word + "'");
         }
 
         [[cookcc::lex (R"(";")")]]
         void
         badSemicolon ()
         {
-            fail (take (), "there is no ';'; a statement ends with its line");
+            fail (take (), "wrong-word", "there is no ';'; a statement ends with its line");
         }
 
         [[cookcc::lex (R"(\")", state = "INITIAL,NESTED")]]
         void
         badString ()
         {
-            fail (take (), "the string does not end on its line");
+            fail (take (), "wrong-syntax", "the string does not end on its line");
         }
 
         [[cookcc::lex (R"(.)", state = "INITIAL,NESTED")]]
@@ -441,9 +441,9 @@ namespace levain
             Lexeme lexeme = take ();
             if (lexeme.text == "'")
             {
-                fail (lexeme, "this character does not end on its line");
+                fail (lexeme, "wrong-syntax", "this character does not end on its line");
             }
-            fail (lexeme, "unexpected character '" + std::string (lexeme.text) + "'");
+            fail (lexeme, "wrong-syntax", "unexpected character '" + std::string (lexeme.text) + "'");
         }
 
         [[cookcc::lex ("<<EOF>>", token = $, state = "INITIAL,NESTED,ASSEMBLY,IN_IMPORT")]]
@@ -602,14 +602,14 @@ namespace levain
         Node*
         changingTemplateParameter (Lexeme type)
         {
-            fail (type, "nothing can change this, so write 'const' before its type");
+            fail (type, "missing-const", "nothing can change this, so write 'const' before its type");
         }
 
         [[cookcc::rule (template_parameter, "CONSTANT")]]
         Node*
         constantTemplateParameter (Lexeme name)
         {
-            fail (name, "'" + std::string (name.text) +
+            fail (name, "wrong-name", "'" + std::string (name.text) +
                             "' is a name for a constant; a type is a letter such as 'T' or a word "
                             "such as 'Key', and two of them are 'First' and 'Second'");
         }
@@ -690,7 +690,7 @@ namespace levain
         {
             if (modifiers->isPublic || modifiers->isStatic || modifiers->isVirtual)
             {
-                fail (word, "'public' goes first, and only once");
+                fail (word, "wrong-syntax", "'public' goes first, and only once");
             }
             modifiers->isPublic = true;
             return modifiers;
@@ -702,11 +702,11 @@ namespace levain
         {
             if (modifiers->isStatic)
             {
-                fail (word, "one 'static' is enough");
+                fail (word, "wrong-syntax", "one 'static' is enough");
             }
             if (modifiers->isVirtual)
             {
-                fail (word, NO_OBJECT);
+                fail (word, "wrong-syntax", NO_OBJECT);
             }
             modifiers->isStatic = true;
             return modifiers;
@@ -718,11 +718,11 @@ namespace levain
         {
             if (modifiers->isStatic)
             {
-                fail (word, NO_OBJECT);
+                fail (word, "wrong-syntax", NO_OBJECT);
             }
             if (modifiers->isVirtual)
             {
-                fail (word, "one 'virtual' or 'override' is enough, since what is replaced can be "
+                fail (word, "wrong-syntax", "one 'virtual' or 'override' is enough, since what is replaced can be "
                             "replaced again");
             }
             modifiers->isVirtual = true;
@@ -769,7 +769,7 @@ namespace levain
         {
             if (modifiers->isStatic)
             {
-                fail (name, "a class cannot be 'static'");
+                fail (name, "wrong-syntax", "a class cannot be 'static'");
             }
             requireNoVirtual (name, modifiers);
             collectInvariants (members);
@@ -867,7 +867,7 @@ namespace levain
             {
                 if (mark->kind == NodeKind::Annotation && mark->lexeme.text != "shared")
                 {
-                    fail (mark->lexeme,
+                    fail (mark->lexeme, "wrong-syntax",
                           mark->lexeme.text == "implements"
                               ? "an interface has the functions of others with a ':', "
                                 "as in 'interface Clickable : Releasable'"
@@ -935,7 +935,7 @@ namespace levain
         Node*
         functionWithBody (Node* function)
         {
-            fail (function->lexeme, "a function of an interface has no body, since each class "
+            fail (function->lexeme, "wrong-syntax", "a function of an interface has no body, since each class "
                                     "that has the interface writes its own");
         }
 
@@ -947,7 +947,7 @@ namespace levain
         Node*
         fieldOfInterface (Lexeme name)
         {
-            fail (name, "an interface has only functions, and no fields");
+            fail (name, "wrong-syntax", "an interface has only functions, and no fields");
         }
 
         [[cookcc::rule (declaration, "prefix modifiers ENUM TYPE number_type NEWLINE "
@@ -958,7 +958,7 @@ namespace levain
         {
             if (modifiers->isStatic)
             {
-                fail (name, "an enum cannot be 'static'");
+                fail (name, "wrong-syntax", "an enum cannot be 'static'");
             }
             requireNoTemplate (prefix, "only a class or a function can have a 'template'");
             requireNoVirtual (name, modifiers);
@@ -1019,12 +1019,12 @@ namespace levain
             {
                 if (mark->kind != NodeKind::Doc)
                 {
-                    fail (mark->lexeme, "an invariant has no annotations");
+                    fail (mark->lexeme, "wrong-syntax", "an invariant has no annotations");
                 }
             }
             if (modifiers->isPublic || modifiers->isStatic || modifiers->isVirtual)
             {
-                fail (word, "nothing goes in front of 'invariant'");
+                fail (word, "wrong-syntax", "nothing goes in front of 'invariant'");
             }
             return node (NodeKind::Invariant, at (word), {condition, prefix});
         }
@@ -1036,7 +1036,7 @@ namespace levain
         {
             if (modifiers->isStatic)
             {
-                fail (name, "a 'static' field has to be 'const' for now, with a name such as "
+                fail (name, "wrong-syntax", "a 'static' field has to be 'const' for now, with a name such as "
                             "'MAX_BALANCE'");
             }
             requireNoVirtual (name, modifiers);
@@ -1065,7 +1065,7 @@ namespace levain
         {
             if (!modifiers->isStatic)
             {
-                fail (name, "a constant belongs to its class, so write 'static const'");
+                fail (name, "wrong-syntax", "a constant belongs to its class, so write 'static const'");
             }
             requireNoTemplate (prefix, "only a class or a function can have a 'template'");
             Node* result = node (NodeKind::Const, name, {prefix, type, value});
@@ -1152,7 +1152,7 @@ namespace levain
         {
             if (number.text != "0")
             {
-                fail (number, "only '= 0' can be here, for a function that other classes write");
+                fail (number, "wrong-syntax", "only '= 0' can be here, for a function that other classes write");
             }
             signature->isAbstract = true;
             return signature;
@@ -1431,7 +1431,7 @@ namespace levain
         {
             if (max.text != "max")
             {
-                fail (max, "the type of an array is 'T[]', 'T[max]' or 'T[SIZE]'");
+                fail (max, "wrong-syntax", "the type of an array is 'T[]', 'T[max]' or 'T[SIZE]'");
             }
             return arrayType (max, element, nullptr);
         }
@@ -1609,7 +1609,7 @@ namespace levain
             if (kind != NodeKind::Name && kind != NodeKind::Member && kind != NodeKind::Index &&
                 kind != NodeKind::Call)
             {
-                fail (op, "only a variable, a field or an element can be assigned to");
+                fail (op, "wrong-syntax", "only a variable, a field or an element can be assigned to");
             }
             return node (NodeKind::Assign, op, {target, value});
         }
@@ -1643,7 +1643,7 @@ namespace levain
         {
             if (value->kind != NodeKind::Call)
             {
-                fail (value->lexeme, "this value is not used; a statement has to do something");
+                fail (value->lexeme, "wrong-syntax", "this value is not used; a statement has to do something");
             }
             return node (NodeKind::CallStatement, {}, {value});
         }
@@ -1684,11 +1684,11 @@ namespace levain
             Node* last = cases->lastChild;
             if (last == nullptr)
             {
-                fail (word, "this 'switch' has no 'case'");
+                fail (word, "wrong-syntax", "this 'switch' has no 'case'");
             }
             if (last->lastChild->firstChild == nullptr)
             {
-                fail (last->lexeme, "the last 'case' needs a statement, such as 'break'");
+                fail (last->lexeme, "wrong-syntax", "the last 'case' needs a statement, such as 'break'");
             }
             return adopt (node (NodeKind::Switch, at (word), {value}), cases);
         }
@@ -1796,7 +1796,7 @@ namespace levain
             const Node* target = step->firstChild;
             if (target->kind != NodeKind::Name || target->lexeme.text != name.text)
             {
-                fail (step->lexeme, "the step of this loop has to change '" +
+                fail (step->lexeme, "wrong-syntax", "the step of this loop has to change '" +
                                         std::string (name.text) + "'");
             }
             return node (NodeKind::Count, name, {variable (type, name, start), condition, step});
@@ -1884,7 +1884,7 @@ namespace levain
         {
             if (cases->firstChild == nullptr)
             {
-                fail (word, "this 'wait' has no 'case'");
+                fail (word, "wrong-syntax", "this 'wait' has no 'case'");
             }
             return adopt (node (NodeKind::Wait, at (word)), cases);
         }
@@ -1902,7 +1902,7 @@ namespace levain
         {
             if (part->lastChild->firstChild == nullptr)
             {
-                fail (part->lexeme, "this 'case' needs a statement, since a 'case' of 'wait' does "
+                fail (part->lexeme, "wrong-syntax", "this 'case' needs a statement, since a 'case' of 'wait' does "
                                     "not go on with the next one");
             }
             return add (cases, part);
@@ -1925,7 +1925,7 @@ namespace levain
         {
             if (word.text != "within")
             {
-                fail (word, "a 'case' of 'wait' is 'case const Job job in jobs:' or "
+                fail (word, "wrong-syntax", "a 'case' of 'wait' is 'case const Job job in jobs:' or "
                             "'case within Duration.seconds (5):'");
             }
             return node (NodeKind::Case, at (word), {limit, body});
@@ -1946,7 +1946,7 @@ namespace levain
         {
             if (word.text != "when")
             {
-                fail (word, "this is '" + std::string (word.text) +
+                fail (word, "wrong-syntax", "this is '" + std::string (word.text) +
                                 "', and only 'when' or '{' can come after a 'synchronized (...)'");
             }
             return node (NodeKind::When, at (word), {condition});
@@ -2002,7 +2002,7 @@ namespace levain
         {
             if (catches->firstChild == nullptr && cleanup == nullptr)
             {
-                fail (word, "this 'try' block has no 'catch' or 'finally'");
+                fail (word, "wrong-syntax", "this 'try' block has no 'catch' or 'finally'");
             }
             Node* statement = adopt (node (NodeKind::Try, at (word), {body}), catches);
             return add (statement, cleanup);
@@ -2054,7 +2054,7 @@ namespace levain
         Node*
         tryCall (Lexeme word, Node*)
         {
-            fail (word, "a call has no 'try' in front of it, also if it can throw; 'try' starts a "
+            fail (word, "wrong-word", "a call has no 'try' in front of it, also if it can throw; 'try' starts a "
                         "block with a 'catch' or 'finally'");
             return nullptr;
         }
@@ -2106,7 +2106,7 @@ namespace levain
                 end->firstChild->kind != NodeKind::Name || end->firstChild->lexeme.text != name ||
                 step->lexeme.text != "++")
             {
-                fail (header->lexeme, "this counts up by one, as in '(int64 " + name + " = 0; " +
+                fail (header->lexeme, "wrong-syntax", "this counts up by one, as in '(int64 " + name + " = 0; " +
                                           name + " < count; ++" + name + ")'");
             }
             Node* type = start->firstChild;
@@ -2170,7 +2170,7 @@ namespace levain
             {
                 if (hasConditional (part))
                 {
-                    fail (part->lexeme, "there is no '?:' inside of another one; use 'if'");
+                    fail (part->lexeme, "wrong-syntax", "there is no '?:' inside of another one; use 'if'");
                 }
             }
             return node (NodeKind::Conditional, {}, {condition, first, second});
@@ -2188,7 +2188,7 @@ namespace levain
                 if (side->kind == NodeKind::Binary && !side->isInParentheses &&
                     !(side == left && isSame))
                 {
-                    fail (op, "'" + std::string (side->lexeme.text) + "' next to '" +
+                    fail (op, "wrong-syntax", "'" + std::string (side->lexeme.text) + "' next to '" +
                                   std::string (op.text) + "' needs parentheses");
                 }
             }
@@ -2226,7 +2226,7 @@ namespace levain
             {
                 if (isBitOperation (side) && !side->isInParentheses)
                 {
-                    fail (side->lexeme, "'" + std::string (side->lexeme.text) + "' next to '" +
+                    fail (side->lexeme, "wrong-syntax", "'" + std::string (side->lexeme.text) + "' next to '" +
                                             std::string (op.text) + "' needs parentheses");
                 }
             }
@@ -2237,7 +2237,7 @@ namespace levain
         Node*
         longerComparison (Node*, Lexeme op, Node*)
         {
-            fail (op, "one comparison compares two values; write 'a < b and b < c'");
+            fail (op, "wrong-syntax", "one comparison compares two values; write 'a < b and b < c'");
         }
 
         // the name of a class, or of a type such as int64, is only a part of a call or a constant
@@ -2363,7 +2363,7 @@ namespace levain
             if (!getCharacter (text.text).has_value ())
             {
                 std::string_view inside = text.text.substr (1, text.text.size () - 2);
-                fail (text, inside.substr (0, 3) == "\\u{"
+                fail (text, "wrong-syntax", inside.substr (0, 3) == "\\u{"
                                 ? "there is no character with this number"
                             : inside.substr (0, 1) == "\\"
                                 ? "a character after a '\\' is n, t, \\, ' or \", or u{...} with its number"
@@ -2431,7 +2431,7 @@ namespace levain
             {
                 message += details.substr (expecting);
             }
-            fail (m_last, message + getHint (token));
+            fail (m_last, "wrong-syntax", message + getHint (token));
         }
 
     private:
@@ -2444,9 +2444,9 @@ namespace levain
         Lexeme m_last;
 
         [[noreturn]] void
-        fail (Lexeme lexeme, const std::string& message)
+        fail (Lexeme lexeme, const char* name, const std::string& message)
         {
-            throw SyntaxError (lexeme.line, lexeme.column, message);
+            throw SyntaxError (lexeme.line, lexeme.column, name, message);
         }
 
         static bool
@@ -2541,12 +2541,12 @@ namespace levain
         {
             if (modifiers->isStatic && signature->isConst)
             {
-                fail (signature->lexeme, "a 'static' function has no object, so it has no 'const' "
+                fail (signature->lexeme, "unneeded-const", "a 'static' function has no object, so it has no 'const' "
                                          "after the ')'");
             }
             if (signature->isAbstract && !modifiers->isVirtual)
             {
-                fail (signature->lexeme, "'= 0' is for a function that other classes write, so it "
+                fail (signature->lexeme, "wrong-syntax", "'= 0' is for a function that other classes write, so it "
                                          "has to be 'virtual'");
             }
             Node* function = node (NodeKind::Function, signature->lexeme,
@@ -2567,7 +2567,7 @@ namespace levain
         {
             if (modifiers->isPublic || modifiers->isStatic || modifiers->isVirtual)
             {
-                fail (signature->lexeme, "a function of an interface belongs to an object, and all "
+                fail (signature->lexeme, "wrong-syntax", "a function of an interface belongs to an object, and all "
                                          "of them are as public as the interface, so nothing "
                                          "stands before its result");
             }
@@ -2575,7 +2575,7 @@ namespace levain
             {
                 if (mark->kind == NodeKind::Annotation)
                 {
-                    fail (mark->lexeme, mark->lexeme.text == "noAlloc"
+                    fail (mark->lexeme, "wrong-syntax", mark->lexeme.text == "noAlloc"
                                             ? "in an interface, write 'never allocates' below the "
                                               "function in place of '@noAlloc'"
                                             : "a function of an interface has no annotations");
@@ -2595,7 +2595,7 @@ namespace levain
             {
                 if (child->kind == NodeKind::Template)
                 {
-                    fail (child->lexeme, message);
+                    fail (child->lexeme, "wrong-syntax", message);
                 }
             }
         }
@@ -2608,7 +2608,7 @@ namespace levain
         {
             if (modifiers->isVirtual)
             {
-                fail (name, "only a function can be 'virtual' or 'override'");
+                fail (name, "wrong-syntax", "only a function can be 'virtual' or 'override'");
             }
         }
 
@@ -2654,7 +2654,7 @@ namespace levain
         {
             if (call->kind != NodeKind::Call)
             {
-                fail (word, "'start' stands in front of a call, as in 'start Main.sum (values)'");
+                fail (word, "wrong-syntax", "'start' stands in front of a call, as in 'start Main.sum (values)'");
             }
             return node (NodeKind::Start, word, {call});
         }

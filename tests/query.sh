@@ -333,8 +333,8 @@ refuse 2 "usage" show Can --strict
 refuse 2 "usage" show Can --release
 refuse 2 "usage" show Can -o ""
 code=0
-"$levain" check --json > "$work/output" 2>&1 || code=$?
-[ "$code" -eq 2 ] && grep -q "usage" "$work/output" || fail "'check' has no JSON"
+"$levain" run --json > "$work/output" 2>&1 || code=$?
+[ "$code" -eq 2 ] && grep -q "usage" "$work/output" || fail "'run' has no JSON"
 
 # from another directory of the module, the paths begin there
 (cd src && "$levain" query exceptions Can.use --json) > "$work/output" 2>&1 || fail "it has an answer"

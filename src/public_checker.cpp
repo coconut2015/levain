@@ -178,9 +178,9 @@ namespace levain
             }
 
             void
-            report (const Node* node, const std::string& message)
+            report (const Node* node, const char* name, const std::string& message)
             {
-                Diagnostic diagnostic = diagnose (node, message);
+                Diagnostic diagnostic = diagnose (node, name, message);
                 for (const Diagnostic& other : m_program.diagnostics)
                 {
                     if (std::tie (other.path, other.line, other.column, other.message) ==
@@ -393,9 +393,9 @@ namespace levain
                 }
                 if (const Symbol* symbol = findUnknown (node))
                 {
-                    report (node, "this uses '" + symbol->name + "', and '" +
-                                      node->tree->getModule () + "' does not depend on '" +
-                                      symbol->node->tree->getModule () + "'");
+                    report (node, "wrong-import",
+                            "this uses '" + symbol->name + "', and '" + node->tree->getModule () +
+                                "' does not depend on '" + symbol->node->tree->getModule () + "'");
                     return;
                 }
                 const Symbol* used = getUsed (node);
@@ -417,7 +417,7 @@ namespace levain
                                      stranger->tree->getModule () + "' can use: " + secret + " (" +
                                      m_program.getPlace (node) + ")";
                         }
-                        report (stranger, secret);
+                        report (stranger, "not-public", secret);
                     }
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
@@ -436,8 +436,9 @@ namespace levain
                     if (!field->node->isPublic && !isGivenMessage (field) &&
                         field->node->tree->getModule () != node->tree->getModule ())
                     {
-                        report (node, "making '" + symbol->name + "' needs '" + field->name +
-                                          "', which another module has and is not public");
+                        report (node, "not-public",
+                                "making '" + symbol->name + "' needs '" + field->name +
+                                    "', which another module has and is not public");
                         return;
                     }
                 }
@@ -454,7 +455,8 @@ namespace levain
                 if (base->node->tree->getModule () != symbol->node->tree->getModule () &&
                     !base->node->isPublic)
                 {
-                    report (symbol->node->declaredType, "'" + base->name + "' is not public");
+                    report (symbol->node->declaredType, "not-public",
+                            "'" + base->name + "' is not public");
                 }
                 for (const auto& [name, member] : symbol->members)
                 {
@@ -462,9 +464,10 @@ namespace levain
                     if (other != nullptr && !isPublic (other) &&
                         other->node->tree->getModule () != symbol->node->tree->getModule ())
                     {
-                        report (member->node, "'" + other->name +
-                                                  "' is not public, so only its own module can "
-                                                  "replace it");
+                        report (member->node, "not-public",
+                                "'" + other->name +
+                                    "' is not public, so only its own module can "
+                                    "replace it");
                     }
                 }
             }
@@ -481,7 +484,7 @@ namespace levain
                     }
                     if (!symbol->node->isPublic && (node->isStatic || m_shown.count (symbol) == 0))
                     {
-                        report (node,
+                        report (node, "not-public",
                                 "'" + symbol->name + "' is not public, so nobody could reach this");
                     }
                     else if (node->symbol != nullptr && node->symbol->isTemplate)
@@ -558,9 +561,9 @@ namespace levain
                     if (!exception.isOpen && !isPublic (exception.symbol) &&
                         !isForSecret (function, exception.symbol))
                     {
-                        report (function->node, what + exception.symbol->name +
-                                                    "', which is not public" +
-                                                    (way.empty () ? "" : "; it comes from " + way));
+                        report (function->node, "not-public",
+                                what + exception.symbol->name + "', which is not public" +
+                                    (way.empty () ? "" : "; it comes from " + way));
                     }
                 }
             }
@@ -624,8 +627,9 @@ namespace levain
                                                          entry.first.symbol == exception->symbol;
                                               }))
                             {
-                                report (exception, "'" + exception->symbol->name +
-                                                       "' is not public, and this function is");
+                                report (exception, "not-public",
+                                        "'" + exception->symbol->name +
+                                            "' is not public, and this function is");
                             }
                         }
                     }
@@ -652,14 +656,15 @@ namespace levain
                 std::string secret = findSecret (node, getWriter (node));
                 if (!secret.empty ())
                 {
-                    report (node, secret + ", and this contract is");
+                    report (node, "not-public", secret + ", and this contract is");
                     return;
                 }
                 // also a type that is not written, as that of 'Kind.fromNumber (1)'
                 const Symbol* symbol = findHidden (node, node->type);
                 if (symbol != nullptr)
                 {
-                    report (node, "'" + symbol->name + "' is not public, and this contract is");
+                    report (node, "not-public",
+                            "'" + symbol->name + "' is not public, and this contract is");
                     return;
                 }
                 if (node->declaredType != nullptr && node->declaredType->type != nullptr)
@@ -703,7 +708,8 @@ namespace levain
             {
                 if (const Symbol* symbol = findHidden (node, type))
                 {
-                    report (node, "this is public, and '" + symbol->name + "' is not");
+                    report (node, "not-public",
+                            "this is public, and '" + symbol->name + "' is not");
                 }
             }
         };

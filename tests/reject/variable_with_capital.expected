@@ -1,1 +1,1 @@
-variable_with_capital.lev:5:21: error: unexpected 'Value', expecting '?', '[' or a name; variables, fields and functions start with a small letter
+variable_with_capital.lev:5:21: error: unexpected 'Value', expecting '?', '[' or a name; variables, fields and functions start with a small letter [wrong-syntax]

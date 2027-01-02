@@ -1,2 +1,2 @@
-lambda_singletons.lev:24:62: error: a lambda cannot change a singleton
-lambda_singletons.lev:25:51: error: a lambda cannot change a singleton
+lambda_singletons.lev:24:62: error: a lambda cannot change a singleton [wrong-lambda]
+lambda_singletons.lev:25:51: error: a lambda cannot change a singleton [wrong-lambda]

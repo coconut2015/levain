@@ -1,1 +1,1 @@
-lambda_throws.lev:27:44: error: a lambda cannot throw, and this one can throw 'BadException', through 'Main.risky'
+lambda_throws.lev:27:44: error: a lambda cannot throw, and this one can throw 'BadException', through 'Main.risky' [wrong-lambda]

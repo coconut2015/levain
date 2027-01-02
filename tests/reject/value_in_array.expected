@@ -1,1 +1,1 @@
-value_in_array.lev:5:30: error: unexpected 'in'; write 'values.contains (value)' for a test, and 'for (const int64 value in values)' for a loop
+value_in_array.lev:5:30: error: unexpected 'in'; write 'values.contains (value)' for a test, and 'for (const int64 value in values)' for a loop [wrong-syntax]

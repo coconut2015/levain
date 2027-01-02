@@ -112,7 +112,7 @@ namespace levain
                     m_reported.insert (node).second)
                 {
                     m_program.diagnostics.push_back (diagnose (
-                        node,
+                        node, "wrong-transaction",
                         (called == nullptr ? "this" : "'" + called->name + "'") +
                             " can change what tasks share, such as a 'SharedContext' or a "
                             "'MessageQueue', and a 'transaction' only reads what is outside, since "
@@ -133,10 +133,11 @@ namespace levain
                                        ? "the singleton '" + variable->type->name + "'"
                                        : "'" + variable->name + "'";
                 m_program.diagnostics.push_back (
-                    diagnose (node, (called == nullptr ? "this" : "'" + called->name + "'") +
-                                        " can change " + what +
-                                        ", and a 'transaction' only reads what is outside, since "
-                                        "nobody would undo it after a failure"));
+                    diagnose (node, "wrong-transaction",
+                              (called == nullptr ? "this" : "'" + called->name + "'") +
+                                  " can change " + what +
+                                  ", and a 'transaction' only reads what is outside, since "
+                                  "nobody would undo it after a failure"));
             }
         };
     }

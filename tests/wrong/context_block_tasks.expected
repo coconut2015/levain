@@ -1,2 +1,2 @@
-context_block_tasks.lev:51:39: error: 'Shop.takeTitle' can count one more name for a part of the singleton 'Settings', which could stay in 'shop'; let it keep a 'copy'
-context_block_tasks.lev:59:30: error: 'Main.show' gets or frees memory of 'shop', which belongs to whoever starts the task; let it return something new
+context_block_tasks.lev:51:39: error: 'Shop.takeTitle' can count one more name for a part of the singleton 'Settings', which could stay in 'shop'; let it keep a 'copy' [missing-copy]
+context_block_tasks.lev:59:30: error: 'Main.show' gets or frees memory of 'shop', which belongs to whoever starts the task; let it return something new [wrong-task]

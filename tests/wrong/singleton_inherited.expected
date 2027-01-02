@@ -1,2 +1,2 @@
-singleton_inherited.lev:20:7: error: 'Log' is a singleton, and could be copied as a 'Base', so it cannot inherit from it; use a field of this type
-singleton_inherited.lev:29:7: error: 'Names' is a singleton, and could be copied as a 'Named', so write '@implements (Named)', or use a field of this type
+singleton_inherited.lev:20:7: error: 'Log' is a singleton, and could be copied as a 'Base', so it cannot inherit from it; use a field of this type [cannot-copy]
+singleton_inherited.lev:29:7: error: 'Names' is a singleton, and could be copied as a 'Named', so write '@implements (Named)', or use a field of this type [cannot-copy]

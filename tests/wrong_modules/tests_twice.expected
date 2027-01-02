@@ -1,1 +1,1 @@
-module.toml:8:1: error: 'money' is in 'dependencies' already, so the tests can use it
+module.toml:8:1: error: 'money' is in 'dependencies' already, so the tests can use it [wrong-module]

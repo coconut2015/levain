@@ -1,1 +1,1 @@
-iterator_names.lev:29:30: error: there is already something named 'step'; choose another name
+iterator_names.lev:29:30: error: there is already something named 'step'; choose another name [name-taken]

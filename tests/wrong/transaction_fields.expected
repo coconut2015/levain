@@ -1,4 +1,4 @@
-transaction_fields.lev:10:18: error: this may be null; check that it is not before using '.getMessage'
-transaction_fields.lev:14:22: error: this may be null; check that it is not before using '.getMessage'
-transaction_fields.lev:20:15: error: 'system:Exception' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one
-transaction_fields.lev:21:18: error: 'system:Transaction.getError' takes 0 arguments, not 1
+transaction_fields.lev:10:18: error: this may be null; check that it is not before using '.getMessage' [may-be-null]
+transaction_fields.lev:14:22: error: this may be null; check that it is not before using '.getMessage' [may-be-null]
+transaction_fields.lev:20:15: error: 'system:Exception' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one [wrong-exception]
+transaction_fields.lev:21:18: error: 'system:Transaction.getError' takes 0 arguments, not 1 [wrong-arguments]

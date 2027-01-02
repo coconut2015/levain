@@ -1,3 +1,3 @@
-context_lengths.lev:28:73: error: 'Main.renew' can replace 'shop', and this could be a part of it; use 'copy'
-context_lengths.lev:29:60: error: 'Main.renew' can replace 'shop', and this could be a part of it; use 'copy'
-context_lengths.lev:32:75: error: the task of 'Main.fill' changes 'shop' and its counters, and this could be a part of it; use 'copy'
+context_lengths.lev:28:73: error: 'Main.renew' can replace 'shop', and this could be a part of it; use 'copy' [missing-copy]
+context_lengths.lev:29:60: error: 'Main.renew' can replace 'shop', and this could be a part of it; use 'copy' [missing-copy]
+context_lengths.lev:32:75: error: the task of 'Main.fill' changes 'shop' and its counters, and this could be a part of it; use 'copy' [missing-copy]

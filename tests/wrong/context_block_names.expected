@@ -1,7 +1,7 @@
-context_block_names.lev:13:19: error: 'point' cannot change, since it is 'const'
-context_block_names.lev:21:19: error: '@context (text)' needs a variable with a 'Context', and this is String
-context_block_names.lev:29:19: error: there is nothing named 'nobody'
-context_block_names.lev:37:10: error: write the limit of a context as @context (limit: 64MB), or the name of one that is there as @context (shop)
-context_block_names.lev:45:65: error: after its content, a context only has a limit, such as 'limit: 64MB'
-context_block_names.lev:46:66: error: after its content, a context only has a limit, such as 'limit: 64MB'
-context_block_names.lev:47:65: error: the limit of a context is from 1 to 4095 KB, MB or GB
+context_block_names.lev:13:19: error: 'point' cannot change, since it is 'const' [cannot-change]
+context_block_names.lev:21:19: error: '@context (text)' needs a variable with a 'Context', and this is String [wrong-context]
+context_block_names.lev:29:19: error: there is nothing named 'nobody' [unknown-name]
+context_block_names.lev:37:10: error: write the limit of a context as @context (limit: 64MB), or the name of one that is there as @context (shop) [wrong-context]
+context_block_names.lev:45:65: error: after its content, a context only has a limit, such as 'limit: 64MB' [wrong-context]
+context_block_names.lev:46:66: error: after its content, a context only has a limit, such as 'limit: 64MB' [wrong-context]
+context_block_names.lev:47:65: error: the limit of a context is from 1 to 4095 KB, MB or GB [wrong-context]

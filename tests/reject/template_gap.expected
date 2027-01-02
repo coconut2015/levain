@@ -1,1 +1,1 @@
-template_gap.lev:1:9: error: write one space before '<'
+template_gap.lev:1:9: error: write one space before '<' [wrong-style]

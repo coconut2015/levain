@@ -1,1 +1,1 @@
-ensures_never_thrown.lev:15:41: error: 'Main.go' can never throw 'OtherException'
+ensures_never_thrown.lev:15:41: error: 'Main.go' can never throw 'OtherException' [never-thrown]

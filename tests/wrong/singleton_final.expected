@@ -1,1 +1,1 @@
-singleton_final.lev:13:17: error: 'Log' is a singleton, and an object of another class would be a second one, so nothing inherits from it
+singleton_final.lev:13:17: error: 'Log' is a singleton, and an object of another class would be a second one, so nothing inherits from it [wrong-singleton]

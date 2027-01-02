@@ -1,3 +1,3 @@
-named_arguments.lev:9:32: error: 'width' and 'height' of 'NamedArguments.resize' are both int64, so name them: 'width: ...'
-named_arguments.lev:10:32: error: expected the argument 'width' of 'NamedArguments.resize' here
-named_arguments.lev:11:24: error: 'NamedArguments.resize' takes 2 arguments, not 1
+named_arguments.lev:9:32: error: 'width' and 'height' of 'NamedArguments.resize' are both int64, so name them: 'width: ...' [wrong-arguments]
+named_arguments.lev:10:32: error: expected the argument 'width' of 'NamedArguments.resize' here [wrong-arguments]
+named_arguments.lev:11:24: error: 'NamedArguments.resize' takes 2 arguments, not 1 [wrong-arguments]

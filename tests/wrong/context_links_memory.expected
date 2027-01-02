@@ -1,2 +1,2 @@
-context_links_memory.lev:24:20: error: this value is released at the end of its context, before 'all'; use 'copy' to keep it
-context_links_memory.lev:25:27: error: this value is released at the end of its context, before 'rows'; use 'copy' to keep it
+context_links_memory.lev:24:20: error: this value is released at the end of its context, before 'all'; use 'copy' to keep it [lives-longer]
+context_links_memory.lev:25:27: error: this value is released at the end of its context, before 'rows'; use 'copy' to keep it [lives-longer]

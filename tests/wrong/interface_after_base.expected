@@ -1,7 +1,7 @@
-interface_after_base.lev:27:23: error: 'Base' is no interface; a class has one base class at most, and it comes first
-interface_after_base.lev:31:24: error: 'Closed' is no interface; a class has one base class at most, and it comes first
-interface_after_base.lev:35:22: error: 'Sized' is there twice
-interface_after_base.lev:45:14: error: 'Other' is there twice
-interface_after_base.lev:50:36: error: an exception is only known by its own class, so write '@implements (Other)'
-interface_after_base.lev:54:18: error: 'Closed' has no 'virtual' function, so nothing inherits from it; use a field of this type
-interface_after_base.lev:58:23: error: there is no type named 'Missing'
+interface_after_base.lev:27:23: error: 'Base' is no interface; a class has one base class at most, and it comes first [wrong-interface]
+interface_after_base.lev:31:24: error: 'Closed' is no interface; a class has one base class at most, and it comes first [wrong-interface]
+interface_after_base.lev:35:22: error: 'Sized' is there twice [wrong-interface]
+interface_after_base.lev:45:14: error: 'Other' is there twice [wrong-interface]
+interface_after_base.lev:50:36: error: an exception is only known by its own class, so write '@implements (Other)' [wrong-exception]
+interface_after_base.lev:54:18: error: 'Closed' has no 'virtual' function, so nothing inherits from it; use a field of this type [wrong-inheritance]
+interface_after_base.lev:58:23: error: there is no type named 'Missing' [unknown-name]

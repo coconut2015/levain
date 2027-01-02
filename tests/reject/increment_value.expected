@@ -1,1 +1,1 @@
-increment_value.lev:5:17: error: unexpected '++'; '++' is a statement and has no value
+increment_value.lev:5:17: error: unexpected '++'; '++' is a statement and has no value [wrong-syntax]

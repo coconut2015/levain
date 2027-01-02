@@ -1,2 +1,2 @@
-error_places.lev:7:26: error: 'system:Error' is an error, which is only caught and given to functions as a 'const' argument, so nothing else can keep or return one; its texts can be kept
-error_places.lev:12:12: error: 'system:IndexError' is an error, which is only caught and given to functions as a 'const' argument, so nothing else can keep or return one; its texts can be kept
+error_places.lev:7:26: error: 'system:Error' is an error, which is only caught and given to functions as a 'const' argument, so nothing else can keep or return one; its texts can be kept [wrong-exception]
+error_places.lev:12:12: error: 'system:IndexError' is an error, which is only caught and given to functions as a 'const' argument, so nothing else can keep or return one; its texts can be kept [wrong-exception]

@@ -1,1 +1,1 @@
-transaction_loop.lev:14:17: error: 'names' cannot change in a loop over it
+transaction_loop.lev:14:17: error: 'names' cannot change in a loop over it [wrong-loop]

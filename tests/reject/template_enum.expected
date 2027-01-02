@@ -1,1 +1,1 @@
-template_enum.lev:1:1: error: only a class or a function can have a 'template'
+template_enum.lev:1:1: error: only a class or a function can have a 'template' [wrong-syntax]

@@ -1,1 +1,1 @@
-mixed_comparison.lev:5:30: error: one comparison compares two values; write 'a < b and b < c'
+mixed_comparison.lev:5:30: error: one comparison compares two values; write 'a < b and b < c' [wrong-syntax]

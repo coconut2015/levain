@@ -1,15 +1,15 @@
-transaction_variables.lev:14:16: error: there is nothing named 't'
-transaction_variables.lev:15:16: error: 'config' has no value yet; only the 'complete' part of a 'transaction' gives it one
-transaction_variables.lev:24:16: error: 'config' only has a value where 't.isSuccessful ()' is known to hold
-transaction_variables.lev:27:20: error: 'config' only has a value where 't.isSuccessful ()' is known to hold
-transaction_variables.lev:57:22: error: there is already something named 'other'; choose another name
-transaction_variables.lev:70:13: error: another 'transaction' sets 'size' already, and it can only get a value once
-transaction_variables.lev:76:21: error: a 'transaction (changed)' declares 'changed' itself, so leave this line out
-transaction_variables.lev:77:23: error: a variable that can be null gets a value from the start, such as '= null'
-transaction_variables.lev:79:34: error: only a 'transaction' block makes a 'Transaction', as in 'transaction (loading)'
-transaction_variables.lev:81:22: error: there is already something named 'number'; choose another name
-transaction_variables.lev:87:16: error: 'unset' has no value yet; only the 'complete' part of a 'transaction' gives it one
-transaction_variables.lev:99:18: error: this may be null; check that it is not before using '.getMessage'
-transaction_variables.lev:100:35: error: a 'Transaction' belongs to its block, so it is only read and given to functions as a 'const' argument
-transaction_variables.lev:103:21: error: only a new exception can be thrown, or the one that the innermost 'catch' around this has caught
-transaction_variables.lev:122:20: error: there is nothing named 't'
+transaction_variables.lev:14:16: error: there is nothing named 't' [unknown-name]
+transaction_variables.lev:15:16: error: 'config' has no value yet; only the 'complete' part of a 'transaction' gives it one [missing-value]
+transaction_variables.lev:24:16: error: 'config' only has a value where 't.isSuccessful ()' is known to hold [missing-value]
+transaction_variables.lev:27:20: error: 'config' only has a value where 't.isSuccessful ()' is known to hold [missing-value]
+transaction_variables.lev:57:22: error: there is already something named 'other'; choose another name [name-taken]
+transaction_variables.lev:70:13: error: another 'transaction' sets 'size' already, and it can only get a value once [wrong-transaction]
+transaction_variables.lev:76:21: error: a 'transaction (changed)' declares 'changed' itself, so leave this line out [wrong-transaction]
+transaction_variables.lev:77:23: error: a variable that can be null gets a value from the start, such as '= null' [missing-value]
+transaction_variables.lev:79:34: error: only a 'transaction' block makes a 'Transaction', as in 'transaction (loading)' [wrong-transaction]
+transaction_variables.lev:81:22: error: there is already something named 'number'; choose another name [name-taken]
+transaction_variables.lev:87:16: error: 'unset' has no value yet; only the 'complete' part of a 'transaction' gives it one [missing-value]
+transaction_variables.lev:99:18: error: this may be null; check that it is not before using '.getMessage' [may-be-null]
+transaction_variables.lev:100:35: error: a 'Transaction' belongs to its block, so it is only read and given to functions as a 'const' argument [wrong-transaction]
+transaction_variables.lev:103:21: error: only a new exception can be thrown, or the one that the innermost 'catch' around this has caught [wrong-exception]
+transaction_variables.lev:122:20: error: there is nothing named 't' [unknown-name]

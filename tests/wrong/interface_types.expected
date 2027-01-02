@@ -1,10 +1,10 @@
-interface_types.lev:69:9: error: this can be an object of any class with the interface 'Sized', so it cannot be replaced
-interface_types.lev:74:29: error: expected Sized, but this is Quiet, which only has it with '@implements'; write 'Sized' after the ':' of the class
-interface_types.lev:75:30: error: expected Sized?, but this is Quiet, which only has it with '@implements'; write 'Sized' after the ':' of the class
-interface_types.lev:76:40: error: expected Sized, but this is Quiet, which only has it with '@implements'; write 'Sized' after the ':' of the class
-interface_types.lev:77:28: error: 'Sized' is an interface; make an object of a class that has it
-interface_types.lev:78:30: error: expected Sized, but this is int64
-interface_types.lev:82:13: error: 'Sized' has no function named 'shrink'
-interface_types.lev:83:27: error: expected Open, but this is Sized
-interface_types.lev:84:29: error: expected Quiet, but this is Open
-interface_types.lev:85:20: error: 'Sized' has no field named 'size'
+interface_types.lev:69:9: error: this can be an object of any class with the interface 'Sized', so it cannot be replaced [cannot-change]
+interface_types.lev:74:29: error: expected Sized, but this is Quiet, which only has it with '@implements'; write 'Sized' after the ':' of the class [wrong-type]
+interface_types.lev:75:30: error: expected Sized?, but this is Quiet, which only has it with '@implements'; write 'Sized' after the ':' of the class [wrong-type]
+interface_types.lev:76:40: error: expected Sized, but this is Quiet, which only has it with '@implements'; write 'Sized' after the ':' of the class [wrong-type]
+interface_types.lev:77:28: error: 'Sized' is an interface; make an object of a class that has it [cannot-make]
+interface_types.lev:78:30: error: expected Sized, but this is int64 [wrong-type]
+interface_types.lev:82:13: error: 'Sized' has no function named 'shrink' [unknown-name]
+interface_types.lev:83:27: error: expected Open, but this is Sized [wrong-type]
+interface_types.lev:84:29: error: expected Quiet, but this is Open [wrong-type]
+interface_types.lev:85:20: error: 'Sized' has no field named 'size' [unknown-name]

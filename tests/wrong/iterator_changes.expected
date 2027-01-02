@@ -1,2 +1,2 @@
-iterator_changes.lev:57:19: error: 'queue.items' cannot change here, since the loop with 'item' goes through it
-iterator_changes.lev:62:13: error: 'queue' cannot change here, since the loop with 'item' goes through it
+iterator_changes.lev:57:19: error: 'queue.items' cannot change here, since the loop with 'item' goes through it [still-used]
+iterator_changes.lev:62:13: error: 'queue' cannot change here, since the loop with 'item' goes through it [still-used]

@@ -1,2 +1,2 @@
-message_queues_cycle.lev:9:7: error: 'Item' contains itself; use an array for the inner ones
-message_queues_cycle.lev:15:7: error: 'Other' contains itself; use an array for the inner ones
+message_queues_cycle.lev:9:7: error: 'Item' contains itself; use an array for the inner ones [impossible-type]
+message_queues_cycle.lev:15:7: error: 'Other' contains itself; use an array for the inner ones [impossible-type]

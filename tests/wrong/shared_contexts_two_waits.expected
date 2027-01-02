@@ -1,2 +1,2 @@
-shared_contexts_two_waits.lev:32:30: error: 'Main.getCount' can wait, and nothing can wait in a 'synchronized' block
-shared_contexts_two_waits.lev:33:13: error: this waits for another lock, and nothing can wait in a 'synchronized' block
+shared_contexts_two_waits.lev:32:30: error: 'Main.getCount' can wait, and nothing can wait in a 'synchronized' block [waits-in-lock]
+shared_contexts_two_waits.lev:33:13: error: this waits for another lock, and nothing can wait in a 'synchronized' block [waits-in-lock]

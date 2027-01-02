@@ -1,1 +1,1 @@
-range.lev:5:32: error: there is no '..'; count with '(int64 i = 0; i < count; ++i)'
+range.lev:5:32: error: there is no '..'; count with '(int64 i = 0; i < count; ++i)' [wrong-word]

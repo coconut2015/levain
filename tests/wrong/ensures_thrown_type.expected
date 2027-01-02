@@ -1,1 +1,1 @@
-ensures_thrown_type.lev:4:25: error: 'Main' is not an exception, since it does not inherit from 'Exception'
+ensures_thrown_type.lev:4:25: error: 'Main' is not an exception, since it does not inherit from 'Exception' [wrong-exception]

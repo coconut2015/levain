@@ -1,2 +1,2 @@
-message_queues_contexts_uses.lev:44:21: error: 'shop' cannot change here, since 'values' refers to it and is still needed
-message_queues_contexts_uses.lev:54:25: error: 'shop' cannot change here, since a task without a name uses it until its end
+message_queues_contexts_uses.lev:44:21: error: 'shop' cannot change here, since 'values' refers to it and is still needed [still-used]
+message_queues_contexts_uses.lev:54:25: error: 'shop' cannot change here, since a task without a name uses it until its end [still-used]

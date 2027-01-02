@@ -1,7 +1,7 @@
-iterators.lev:66:20: error: the elements are int64, and not String
-iterators.lev:70:29: error: this loop needs an array or an object with the interface 'MutableIterable', and this is Queue
-iterators.lev:74:34: error: this loop needs an array or an object with the interface 'Iterable', and this is Quiet
-iterators.lev:78:34: error: this loop needs an array or an object with the interface 'Iterable', and this is int64
-iterators.lev:83:34: error: the loop would change this iterator; use 'while' with 'hasNext' and 'next', or give the loop what the iterator goes through
-iterators.lev:92:23: error: 'visited' takes one argument, without a name
-iterators.lev:98:13: error: 'item' cannot change, since it is 'const'
+iterators.lev:66:20: error: the elements are int64, and not String [wrong-type]
+iterators.lev:70:29: error: this loop needs an array or an object with the interface 'MutableIterable', and this is Queue [wrong-loop]
+iterators.lev:74:34: error: this loop needs an array or an object with the interface 'Iterable', and this is Quiet [wrong-loop]
+iterators.lev:78:34: error: this loop needs an array or an object with the interface 'Iterable', and this is int64 [wrong-loop]
+iterators.lev:83:34: error: the loop would change this iterator; use 'while' with 'hasNext' and 'next', or give the loop what the iterator goes through [wrong-loop]
+iterators.lev:92:23: error: 'visited' takes one argument, without a name [wrong-arguments]
+iterators.lev:98:13: error: 'item' cannot change, since it is 'const' [cannot-change]

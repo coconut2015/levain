@@ -1,2 +1,2 @@
-transaction_in_finally.lev:19:17: error: nothing leaves a 'transaction' halfway but an exception or an error; use 'throw' to give up
-transaction_in_finally.lev:24:13: error: a 'finally' block cannot let an exception escape
+transaction_in_finally.lev:19:17: error: nothing leaves a 'transaction' halfway but an exception or an error; use 'throw' to give up [wrong-transaction]
+transaction_in_finally.lev:24:13: error: a 'finally' block cannot let an exception escape [wrong-jump]

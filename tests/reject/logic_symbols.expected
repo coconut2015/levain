@@ -1,1 +1,1 @@
-logic_symbols.lev:5:26: error: there is no '&&'; write 'and'
+logic_symbols.lev:5:26: error: there is no '&&'; write 'and' [wrong-word]

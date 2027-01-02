@@ -1,1 +1,1 @@
-wait_without_statement.lev:9:30: error: this 'case' needs a statement, since a 'case' of 'wait' does not go on with the next one
+wait_without_statement.lev:9:30: error: this 'case' needs a statement, since a 'case' of 'wait' does not go on with the next one [wrong-syntax]
