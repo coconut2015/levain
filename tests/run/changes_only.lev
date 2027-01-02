@@ -20,6 +20,24 @@ class Counter
     }
 }
 
+template <T>
+@singleton
+class Registry
+{
+    int64 count
+
+    static Registry<T>& getInstance ()
+    {
+        return Registry<T> (0)
+    }
+
+    void increase ()
+        requires this.count < 1_000
+    {
+        this.count += 1
+    }
+}
+
 interface Source
 {
     /// Nothing else changes, whoever does it.
@@ -103,6 +121,14 @@ class Main
         }
     }
 
+    /// Each type has a singleton of its own.
+    static void register ()
+        changes only Registry<int64>, Registry<String>
+    {
+        Registry<int64>.getInstance ().increase ()
+        Registry<String>.getInstance ().increase ()
+    }
+
     static const int32 main (const String[] arguments)
     {
         Numbers numbers = Numbers (next: 5)
@@ -117,6 +143,8 @@ class Main
         const SharedContext<Total> shared = SharedContext<Total> (Total (0))
         Main.count (shared, &buffer)
         print (buffer[1])
+        Main.register ()
+        print (Registry<String>.getInstance ().count)
         // it is only a word where a contract can be
         int64 changes = Counter.getInstance ().count
         changes += 1

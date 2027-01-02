@@ -5431,8 +5431,8 @@ namespace levain
                 {
                     const bool isField = place->kind == NodeKind::Member;
                     Node* object = isField ? place->firstChild : place;
-                    const std::string name (object->lexeme.text);
-                    const std::string what =
+                    std::string name (object->lexeme.text);
+                    std::string what =
                         isField ? name + "." + std::string (place->lexeme.text) : name;
                     if (place->kind == NodeKind::TypeName)
                     {
@@ -5445,6 +5445,8 @@ namespace levain
                                       "' is not a singleton; name a parameter, a field of one, or "
                                       "a singleton");
                         }
+                        name = type->name; // of a template, with its types
+                        what = name;
                     }
                     else
                     {
